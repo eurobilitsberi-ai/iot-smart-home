@@ -11,7 +11,7 @@ app.use(express.json()); // Чтобы читать JSON (на всякий сл
 app.use(express.static('public')); // <-- ГЛАВНАЯ СТРОКА: отдаем файлы из папки public
 
 // --- ПОДКЛЮЧЕНИЕ К БАЗЕ ДАННЫХ ---
-const pool = mysql.createPool(process.env.DATABASE_URL || 'mysql://root:password@localhost:3306/smart_home');
+const pool = mysql.createPool('mysql://vito:euroMWC@localhost:3306/smart_home');
 
 // Функция для создания таблиц при старте
 async function initDb() {
