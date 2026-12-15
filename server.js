@@ -5,10 +5,12 @@ const mysql = require('mysql2/promise');
 const app = express();
 const port = process.env.PORT || 3000;
 
+// Middleware
 app.use(express.urlencoded({ extended: true }));
 app.use(express.json());
+app.use(express.static('public'));
 
-// Подключение к MySQL
+// Подключение к MySQL (из .env)
 const pool = mysql.createPool({
   host: process.env.DB_HOST || '127.0.0.1',
   port: process.env.DB_PORT || 3306,
@@ -38,16 +40,19 @@ async function initDb() {
         FOREIGN KEY (user_id) REFERENCES users(id)
       )
     `);
-    console.log('Таблицы готовы');
+    console.log('✅ Таблицы готовы');
   } catch (err) {
-    console.error('Ошибка при создании таблицы:', err.message);
+    console.error('❌ Ошибка при создании таблицы:', err.message);
   }
 }
 initDb();
 
-// Маршруты
-app.get('/', (req, res) => res.send('<h1>Мой умный дом</h1><p>Сайт работает!</p>'));
+// Главная
+app.get('/', (req, res) => {
+  res.send('<h1>Мой умный дом</h1><p>Сайт работает!</p><a href="/register.html">Регистрация</a>');
+});
 
+// Устройства
 app.get('/devices', async (req, res) => {
   try {
     const [rows] = await pool.query('SELECT * FROM devices');
@@ -71,6 +76,34 @@ app.get('/devices/:id', async (req, res) => {
   }
 });
 
+// Регистрация
+app.post('/register', async (req, res) => {
+  const { name, email, password } = req.body;
+  try {
+    await pool.query('INSERT INTO users (name, email, password) VALUES (?, ?, ?)', [name, email, password]);
+    res.send(`<h1>Успех!</h1><p>Пользователь ${name} зарегистрирован.</p><a href="/login.html">Войти</a>`);
+  } catch (err) {
+    res.status(400).send(`<h1>Ошибка</h1><p>Пользователь с такой почтой уже существует.</p><a href="/register.html">Назад</a>`);
+  }
+});
+
+// Вход
+app.post('/login', async (req, res) => {
+  const { email, password } = req.body;
+  try {
+    const [rows] = await pool.query('SELECT * FROM users WHERE email = ? AND password = ?', [email, password]);
+    if (rows.length > 0) {
+      const user = rows[0];
+      res.send(`<h1>Добро пожаловать, ${user.name}!</h1><p>Ваша почта: ${user.email}</p>`);
+    } else {
+      res.status(401).send(`<h1>Ошибка</h1><p>Неверная почта или пароль.</p><a href="/login.html">Назад</a>`);
+    }
+  } catch (err) {
+    res.status(500).send('Ошибка сервера');
+  }
+});
+
+// Запуск
 app.listen(port, '0.0.0.0', () => {
-  console.log(`Сервер запущен на порту ${port}`);
+  console.log(`🚀 Сервер запущен на порту ${port}`);
 });
