@@ -3,86 +3,90 @@
 
 <head>
   <meta charset="UTF-8">
-  <title>Личный кабинет — Умный дом</title>
+  <title>Личный кабинет — Мой умный дом</title>
+  <link rel="stylesheet" href="/style.css">
   <style>
-    body {
-      font-family: sans-serif;
-      max-width: 700px;
-      margin: 40px auto;
-      padding: 0 20px;
-    }
-
-    header {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      border-bottom: 1px solid #ddd;
-      padding-bottom: 10px;
-      margin-bottom: 20px;
-    }
-
     .add-form {
       display: flex;
       gap: 10px;
-      margin-bottom: 25px;
+      margin: 20px 0 30px;
+      flex-wrap: wrap;
     }
 
     .add-form input,
-    .add-form select,
-    .add-form button {
-      padding: 8px 12px;
+    .add-form select {
+      padding: 10px;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      flex: 1;
+      min-width: 180px;
     }
 
-    .device {
-      border: 1px solid #ddd;
-      padding: 15px;
-      border-radius: 6px;
-      margin-bottom: 10px;
+    .device-row {
+      background: #fff;
+      border: 1px solid #e2e8f0;
+      padding: 16px 20px;
+      border-radius: 10px;
+      margin-bottom: 12px;
       display: flex;
       justify-content: space-between;
       align-items: center;
     }
 
     .btn-on {
-      background: #28a745;
+      background: #16a34a;
       color: white;
       border: none;
-      padding: 8px 14px;
-      border-radius: 4px;
+      padding: 9px 16px;
+      border-radius: 6px;
       cursor: pointer;
+      font-weight: 600;
     }
 
     .btn-off {
-      background: #6c757d;
+      background: #64748b;
       color: white;
       border: none;
-      padding: 8px 14px;
-      border-radius: 4px;
+      padding: 9px 16px;
+      border-radius: 6px;
       cursor: pointer;
+      font-weight: 600;
     }
   </style>
 </head>
 
 <body>
-  <header>
-    <h1 id="greeting">Личный кабинет</h1>
-    <a href="/logout">Выйти</a>
+  <header class="navbar">
+    <div class="nav-container">
+      <a href="/" class="logo">🏠 Умный Дом</a>
+      <nav class="nav-links">
+        <a href="/">Главная</a>
+        <a href="/products.html">Продукция</a>
+        <a href="/pricing.html">Тарифы</a>
+        <a href="/about.html">О нас</a>
+        <a href="/logout" class="btn btn-outline">Выйти</a>
+      </nav>
+    </div>
   </header>
 
-  <h3>Добавить устройство</h3>
-  <form class="add-form" id="addForm">
-    <input type="text" id="devName" placeholder="Название (например, Торшер)" required>
-    <select id="devType">
-      <option value="light">Освещение</option>
-      <option value="climate">Климат</option>
-      <option value="sensor">Датчик</option>
-      <option value="appliance">Техника</option>
-    </select>
-    <button type="submit">Добавить</button>
-  </form>
+  <main class="container">
+    <h1 id="greeting">Личный кабинет</h1>
+    <p>Управляйте подключёнными устройствами в реальном времени.</p>
 
-  <h3>Мои устройства</h3>
-  <div id="list">Загрузка...</div>
+    <form class="add-form" id="addForm">
+      <input type="text" id="devName" placeholder="Название (например, Торшер в спальне)" required>
+      <select id="devType">
+        <option value="light">Освещение</option>
+        <option value="climate">Климат</option>
+        <option value="sensor">Датчик</option>
+        <option value="appliance">Техника</option>
+      </select>
+      <button type="submit" class="btn">Добавить устройство</button>
+    </form>
+
+    <h2>Мои устройства</h2>
+    <div id="list" style="margin-top: 15px;">Загрузка...</div>
+  </main>
 
   <script>
     async function loadDevices() {
@@ -97,11 +101,11 @@
       data.devices.forEach(dev => {
         const isOn = dev.status === 'on';
         const div = document.createElement('div');
-        div.className = 'device';
+        div.className = 'device-row';
         div.innerHTML = `
           <div>
-            <strong>${dev.name}</strong> <small>(${dev.type})</small><br>
-            Статус: <span id="st-${dev.id}">${isOn ? 'Включено' : 'Выключено'}</span>
+            <strong>${dev.name}</strong> <small style="color:#64748b;">(${dev.type})</small><br>
+            Статус: <span id="st-${dev.id}" style="font-weight:600;">${isOn ? 'Включено' : 'Выключено'}</span>
           </div>
           <button id="btn-${dev.id}" class="${isOn ? 'btn-on' : 'btn-off'}" onclick="toggle(${dev.id})">
             ${isOn ? 'Выключить' : 'Включить'}
