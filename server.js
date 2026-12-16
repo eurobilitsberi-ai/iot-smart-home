@@ -12,11 +12,11 @@ app.use(express.static('public'));
 
 // Подключение к MySQL (из .env)
 const pool = mysql.createPool({
-  host: process.env.DB_HOST || '127.0.0.1',
-  port: process.env.DB_PORT || 3306,
-  user: process.env.DB_USER || 'shop_user',
-  password: process.env.DB_PASSWORD || 'ShopDb2026!',
-  database: process.env.DB_NAME || 'shop',
+  host: process.env.MYSQLHOST || process.env.DB_HOST || '127.0.0.1',
+  port: Number(process.env.MYSQLPORT || process.env.DB_PORT || 3306),
+  user: process.env.MYSQLUSER || process.env.DB_USER || 'shop_user',
+  password: process.env.MYSQLPASSWORD || process.env.DB_PASSWORD || 'ShopDb2026!',
+  database: process.env.MYSQLDATABASE || process.env.DB_NAME || 'shop',
 });
 
 // Создание таблиц при старте
