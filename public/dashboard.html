@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="ru">
+
+<head>
+  <meta charset="UTF-8">
+  <title>Личный кабинет — Умный дом</title>
+  <style>
+    body {
+      font-family: sans-serif;
+      max-width: 700px;
+      margin: 40px auto;
+      padding: 0 20px;
+    }
+
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 1px solid #ddd;
+      padding-bottom: 10px;
+      margin-bottom: 20px;
+    }
+
+    .add-form {
+      display: flex;
+      gap: 10px;
+      margin-bottom: 25px;
+    }
+
+    .add-form input,
+    .add-form select,
+    .add-form button {
+      padding: 8px 12px;
+    }
+
+    .device {
+      border: 1px solid #ddd;
+      padding: 15px;
+      border-radius: 6px;
+      margin-bottom: 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .btn-on {
+      background: #28a745;
+      color: white;
+      border: none;
+      padding: 8px 14px;
+      border-radius: 4px;
+      cursor: pointer;
+    }
+
+    .btn-off {
+      background: #6c757d;
+      color: white;
+      border: none;
+      padding: 8px 14px;
+      border-radius: 4px;
+      cursor: pointer;
+    }
+  </style>
+</head>
+
+<body>
+  <header>
+    <h1 id="greeting">Личный кабинет</h1>
+    <a href="/logout">Выйти</a>
+  </header>
+
+  <h3>Добавить устройство</h3>
+  <form class="add-form" id="addForm">
+    <input type="text" id="devName" placeholder="Название (например, Торшер)" required>
+    <select id="devType">
+      <option value="light">Освещение</option>
+      <option value="climate">Климат</option>
+      <option value="sensor">Датчик</option>
+      <option value="appliance">Техника</option>
+    </select>
+    <button type="submit">Добавить</button>
+  </form>
+
+  <h3>Мои устройства</h3>
+  <div id="list">Загрузка...</div>
+
+  <script>
+    async function loadDevices() {
+      const res = await fetch('/api/my-devices');
+      if (!res.ok) return window.location.href = '/login.html';
+      const data = await res.json();
+
+      document.getElementById('greeting').textContent = `Привет, ${data.userName}!`;
+      const list = document.getElementById('list');
+      list.innerHTML = '';
+
+      data.devices.forEach(dev => {
+        const isOn = dev.status === 'on';
+        const div = document.createElement('div');
+        div.className = 'device';
+        div.innerHTML = `
+          <div>
+            <strong>${dev.name}</strong> <small>(${dev.type})</small><br>
+            Статус: <span id="st-${dev.id}">${isOn ? 'Включено' : 'Выключено'}</span>
+          </div>
+          <button id="btn-${dev.id}" class="${isOn ? 'btn-on' : 'btn-off'}" onclick="toggle(${dev.id})">
+            ${isOn ? 'Выключить' : 'Включить'}
+          </button>
+        `;
+        list.appendChild(div);
+      });
+    }
+
+    async function toggle(id) {
+      const res = await fetch(`/api/devices/${id}/toggle`, { method: 'POST' });
+      const data = await res.json();
+      const isOn = data.status === 'on';
+      document.getElementById(`st-${id}`).textContent = isOn ? 'Включено' : 'Выключено';
+      const btn = document.getElementById(`btn-${id}`);
+      btn.textContent = isOn ? 'Выключить' : 'Включить';
+      btn.className = isOn ? 'btn-on' : 'btn-off';
+    }
+
+    document.getElementById('addForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const name = document.getElementById('devName').value;
+      const type = document.getElementById('devType').value;
+      await fetch('/api/my-devices', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name, type })
+      });
+      document.getElementById('devName').value = '';
+      loadDevices();
+    });
+
+    loadDevices();
+  </script>
+</body>
+
+</html>
