@@ -31,10 +31,10 @@ async function updateNavbar() {
   const nav = document.querySelector('.nav-links');
   if (!nav) return;
 
-  // Корзина (если ещё нет)
+  // Корзина (ссылка на главную с якорем #cart)
   if (!document.getElementById('cart-link')) {
     nav.insertAdjacentHTML('beforeend', `
-      <a href="/cart.html" id="cart-link" style="position:relative;font-size:1.2rem;text-decoration:none;">
+      <a href="/#cart" id="cart-link" style="position:relative;font-size:1.2rem;text-decoration:none;" title="Корзина">
         🛒
         <span id="cart-badge" style="
           position:absolute; top:-6px; right:-10px;
