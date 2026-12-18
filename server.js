@@ -248,30 +248,41 @@ app.post('/api/forgot-password', async (req, res) => {
       const baseUrl = `${req.protocol}://${req.get('host')}`;
       const resetLink = `${baseUrl}/reset.html?token=${token}`;
 
-      if (!process.env.SMTP_USER || !process.env.SMTP_PASS) {
-        return res.status(500).json({ error: 'Почтовый сервер (SMTP) ещё не настроен в Variables на Railway' });
+      if (!process.env.RESEND_API_KEY) {
+        return res.status(500).json({ error: 'Ключ RESEND_API_KEY не добавлен в Railway' });
       }
 
-      await transporter.sendMail({
-        from: `"Умный Дом Cloud" <${process.env.SMTP_USER}>`,
-        to: email,
-        subject: 'Сброс пароля — Умный Дом',
-        html: `
-          <h2>Здравствуйте, ${users[0].name}!</h2>
-          <p>Вы запросили восстановление пароля для вашего аккаунта на платформе «Умный Дом».</p>
-          <p>Перейдите по ссылке ниже, чтобы задать новый пароль (ссылка действует 15 минут):</p>
-          <p><a href="${resetLink}" style="display:inline-block;padding:12px 20px;background:#0284c7;color:#fff;text-decoration:none;border-radius:8px;font-weight:bold;">Сбросить пароль</a></p>
-          <p>Если вы не запрашивали сброс, просто проигнорируйте это письмо.</p>
-        `
+      const mailRes = await fetch('https://resend.com', {
+        method: 'POST',
+        headers: {
+          'Authorization': `Bearer ${process.env.RESEND_API_KEY}`,
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+          from: 'Умный Дом <onboarding@resend.dev>',
+          to: email,
+          subject: 'Сброс пароля — Умный Дом',
+          html: `
+            <h2>Здравствуйте, ${users[0].name}!</h2>
+            <p>Вы запросили восстановление пароля на платформе «Умный Дом».</p>
+            <p><a href="${resetLink}" style="display:inline-block;padding:12px 20px;background:#0284c7;color:#fff;text-decoration:none;border-radius:8px;font-weight:bold;">Сбросить пароль</a></p>
+            <p>Ссылка действует 15 минут.</p>
+          `
+        })
       });
-    }
 
-    res.json({ success: true, message: 'Если аккаунт с таким email существует, мы отправили на него письмо со ссылкой.' });
-  } catch (err) {
-    console.error('Ошибка отправки письма:', err.message);
-    res.status(500).json({ error: 'Не удалось отправить письмо. Проверьте настройки SMTP.' });
-  }
-});
+      if (!mailRes.ok) {
+        const errData = await mailRes.json();
+        throw new Error(errData.message || 'Ошибка Resend API');
+      }
+
+
+      res.json({ success: true, message: 'Если аккаунт с таким email существует, мы отправили на него письмо со ссылкой.' });
+    } catch (err) {
+      console.error('Ошибка отправки письма:', err.message);
+      res.status(500).json({ error: 'Не удалось отправить письмо. Проверьте настройки SMTP.' });
+    }
+  });
 
 // Установка нового пароля по токену из письма
 app.post('/api/reset-password', async (req, res) => {
