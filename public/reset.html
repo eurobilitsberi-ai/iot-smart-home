@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="ru">
+
+<head>
+  <meta charset="UTF-8">
+  <title>Новый пароль</title>
+</head>
+
+<body>
+  <h1>Новый пароль</h1>
+  <form id="resetForm">
+    <input type="password" name="newPassword" placeholder="Новый пароль" required>
+    <button type="submit">Сохранить</button>
+  </form>
+  <pre id="result"></pre>
+  <script>
+    const token = location.pathname.split('/').pop();
+    document.getElementById('resetForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const newPassword = e.target.newPassword.value;
+      const res = await fetch(`/reset-password/${token}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ newPassword })
+      });
+      const data = await res.json();
+      document.getElementById('result').textContent = JSON.stringify(data, null, 2);
+      if (data.ok) setTimeout(() => location.href = '/login.html', 1500);
+    });
+  </script>
+</body>
+
+</html>

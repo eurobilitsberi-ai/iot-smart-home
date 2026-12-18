@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="ru">
+
+<head>
+  <meta charset="UTF-8">
+  <title>Сброс пароля</title>
+</head>
+
+<body>
+  <h1>Забыли пароль?</h1>
+  <form id="forgotForm">
+    <input type="email" name="email" placeholder="Email" required>
+    <button type="submit">Сбросить</button>
+  </form>
+  <pre id="result"></pre>
+  <script>
+    document.getElementById('forgotForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const email = e.target.email.value;
+      const res = await fetch('/forgot-password', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email })
+      });
+      const data = await res.json();
+      document.getElementById('result').textContent = JSON.stringify(data, null, 2);
+    });
+  </script>
+</body>
+
+</html>

@@ -4,11 +4,12 @@ const mysql = require('mysql2/promise');
 const session = require('express-session');
 const bcrypt = require('bcryptjs');
 const path = require('path');
+const crypto = require('crypto');
 
 const app = express();
 const port = process.env.PORT || 3000;
 
-const ADMIN_EMAIL = 'admin@smart-home.ru';
+const ADMIN_EMAIL = 'eurobilitsberi@gmail.com';
 
 app.use(express.urlencoded({ extended: true }));
 app.use(express.json());
@@ -65,12 +66,49 @@ async function initDb() {
         FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
       )
     `);
+
+    await pool.query(`
+      CREATE TABLE IF NOT EXISTS logs (
+        id INT AUTO_INCREMENT PRIMARY KEY,
+        user_id INT NULL,
+        action VARCHAR(100) NOT NULL,
+        details TEXT,
+        ip VARCHAR(45),
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE SET NULL
+      )
+    `);
+
+    await pool.query(`
+      CREATE TABLE IF NOT EXISTS password_resets (
+        id INT AUTO_INCREMENT PRIMARY KEY,
+        user_id INT NOT NULL,
+        token VARCHAR(64) NOT NULL UNIQUE,
+        expires_at DATETIME NOT NULL,
+        used TINYINT(1) DEFAULT 0,
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+      )
+    `);
+
     console.log('✅ Таблицы и права администратора готовы');
   } catch (err) {
     console.error('❌ Ошибка при инициализации БД:', err.message);
   }
 }
 initDb();
+
+async function logAction(userId, action, details, req) {
+  try {
+    const ip = req ? (req.headers['x-forwarded-for'] || req.socket.remoteAddress || '') : '';
+    await pool.query(
+      'INSERT INTO logs (user_id, action, details, ip) VALUES (?, ?, ?, ?)',
+      [userId || null, action, details || null, String(ip).slice(0, 45)]
+    );
+  } catch (err) {
+    console.error('log error:', err.message);
+  }
+}
 
 function requireAuth(req, res, next) {
   if (!req.session.userId) {
@@ -161,6 +199,7 @@ app.post('/register', async (req, res) => {
     req.session.userId = userId;
     req.session.userName = name;
     req.session.userRole = role;
+    await logAction(userId, 'register', `email=${email}`, req);
     res.redirect('/dashboard');
   } catch (err) {
     res.status(400).send('<h1>Ошибка</h1><p>Пользователь с такой почтой уже существует.</p><a href="/register.html">Назад</a>');
@@ -200,6 +239,7 @@ app.post('/login', async (req, res) => {
     req.session.userId = user.id;
     req.session.userName = user.name;
     req.session.userRole = user.role || 'user';
+    await logAction(user.id, 'login', `email=${email}`, req);
     res.redirect('/dashboard');
   } catch (err) {
     console.error(err);
@@ -207,7 +247,10 @@ app.post('/login', async (req, res) => {
   }
 });
 
-app.get('/logout', (req, res) => {
+app.get('/logout', async (req, res) => {
+  if (req.session.userId) {
+    await logAction(req.session.userId, 'logout', null, req);
+  }
   req.session.destroy(() => res.redirect('/'));
 });
 
@@ -256,6 +299,22 @@ app.get('/api/admin/users/:id/devices', requireAdmin, async (req, res) => {
   }
 });
 
+app.get('/api/admin/logs', requireAdmin, async (req, res) => {
+  try {
+    const [rows] = await pool.query(`
+      SELECT l.id, l.action, l.details, l.ip, l.created_at,
+             u.name AS user_name, u.email AS user_email
+      FROM logs l
+      LEFT JOIN users u ON u.id = l.user_id
+      ORDER BY l.id DESC
+      LIMIT 100
+    `);
+    res.json(rows);
+  } catch (err) {
+    res.status(500).json({ error: 'Ошибка загрузки логов' });
+  }
+});
+
 app.post('/api/admin/users/:id/reset-password', requireAdmin, async (req, res) => {
   const targetId = Number(req.params.id);
   const { newPassword } = req.body;
@@ -265,6 +324,7 @@ app.post('/api/admin/users/:id/reset-password', requireAdmin, async (req, res) =
   try {
     const hashed = await bcrypt.hash(newPassword, 10);
     await pool.query('UPDATE users SET password = ? WHERE id = ?', [hashed, targetId]);
+    await logAction(req.session.userId, 'admin_reset_password', `target=${targetId}`, req);
     res.json({ success: true });
   } catch (err) {
     res.status(500).json({ error: 'Не удалось обновить пароль' });
@@ -279,9 +339,62 @@ app.delete('/api/admin/users/:id', requireAdmin, async (req, res) => {
   try {
     await pool.query('DELETE FROM devices WHERE user_id = ?', [targetId]);
     await pool.query('DELETE FROM users WHERE id = ?', [targetId]);
+    await logAction(req.session.userId, 'admin_delete_user', `target=${targetId}`, req);
     res.json({ success: true });
   } catch (err) {
     res.status(500).json({ error: 'Ошибка при удалении аккаунта' });
+  }
+});
+
+app.post('/forgot-password', async (req, res) => {
+  const { email } = req.body;
+  try {
+    const [rows] = await pool.query('SELECT id FROM users WHERE email = ?', [email]);
+    if (rows.length === 0) {
+      return res.json({ ok: true, message: 'Если почта существует, инструкция отправлена' });
+    }
+    const userId = rows[0].id;
+    const token = crypto.randomBytes(32).toString('hex');
+    const expiresAt = new Date(Date.now() + 60 * 60 * 1000);
+    await pool.query(
+      'INSERT INTO password_resets (user_id, token, expires_at) VALUES (?, ?, ?)',
+      [userId, token, expiresAt]
+    );
+    await logAction(userId, 'forgot_password', `email=${email}`, req);
+    res.json({ ok: true, resetLink: `/reset-password/${token}` });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: 'Ошибка сервера' });
+  }
+});
+
+app.get('/reset-password/:token', (req, res) => {
+  res.sendFile(path.join(__dirname, 'public', 'reset.html'));
+});
+
+app.post('/reset-password/:token', async (req, res) => {
+  const { token } = req.params;
+  const { newPassword } = req.body;
+  if (!newPassword || newPassword.length < 4) {
+    return res.status(400).json({ error: 'Пароль не короче 4 символов' });
+  }
+  try {
+    const [rows] = await pool.query(
+      'SELECT user_id, expires_at, used FROM password_resets WHERE token = ?',
+      [token]
+    );
+    if (rows.length === 0) return res.status(400).json({ error: 'Токен не найден' });
+    const reset = rows[0];
+    if (reset.used) return res.status(400).json({ error: 'Токен уже использован' });
+    if (new Date(reset.expires_at) < new Date()) return res.status(400).json({ error: 'Токен истёк' });
+    const hashed = await bcrypt.hash(newPassword, 10);
+    await pool.query('UPDATE users SET password = ? WHERE id = ?', [hashed, reset.user_id]);
+    await pool.query('UPDATE password_resets SET used = 1 WHERE token = ?', [token]);
+    await logAction(reset.user_id, 'reset_password', null, req);
+    res.json({ ok: true, message: 'Пароль обновлён' });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: 'Ошибка сервера' });
   }
 });
 
@@ -300,6 +413,7 @@ app.post('/api/my-devices', requireAuth, async (req, res) => {
     'INSERT INTO devices (name, type, status, user_id) VALUES (?, ?, ?, ?)',
     [name, type || 'device', 'off', req.session.userId]
   );
+  await logAction(req.session.userId, 'add_device', `name=${name}`, req);
   res.json({ id: result.insertId, name, type: type || 'device', status: 'off' });
 });
 
@@ -314,6 +428,7 @@ app.post('/api/devices/:id/toggle', requireAuth, async (req, res) => {
     if (rows.length === 0) return res.status(404).json({ error: 'Not found' });
     const newStatus = rows[0].status === 'on' ? 'off' : 'on';
     await pool.query('UPDATE devices SET status = ? WHERE id = ?', [newStatus, id]);
+    await logAction(req.session.userId, 'toggle_device', `device=${id} status=${newStatus}`, req);
     res.json({ id, status: newStatus });
   } catch (err) {
     console.error(err);
@@ -325,6 +440,7 @@ app.delete('/api/my-devices/:id', requireAuth, async (req, res) => {
   const id = Number(req.params.id);
   if (!Number.isInteger(id)) return res.status(400).json({ error: 'Invalid id' });
   await pool.query('DELETE FROM devices WHERE id = ? AND user_id = ?', [id, req.session.userId]);
+  await logAction(req.session.userId, 'delete_device', `device=${id}`, req);
   res.json({ success: true });
 });
 
