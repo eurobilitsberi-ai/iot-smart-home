@@ -3,110 +3,244 @@
 
 <head>
   <meta charset="UTF-8">
-  <title>Личный кабинет — Умный дом</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Личный кабинет — Умный Дом</title>
   <link rel="stylesheet" href="/style.css">
+  <style>
+    .dash-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 16px;
+      margin-bottom: 28px;
+    }
+
+    .add-panel {
+      background: #fff;
+      border: 1px solid var(--border);
+      padding: 20px;
+      border-radius: var(--radius);
+      margin-bottom: 32px;
+      display: flex;
+      gap: 12px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+
+    .add-panel input,
+    .add-panel select {
+      padding: 11px 14px;
+      border: 1px solid #cbd5e1;
+      border-radius: 10px;
+      font-size: 0.95rem;
+      flex: 1;
+      min-width: 200px;
+    }
+
+    .devices-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+      gap: 20px;
+    }
+
+    .dev-card {
+      background: #fff;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 22px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 18px;
+      transition: all 0.2s;
+    }
+
+    .dev-card.active-card {
+      border-color: #38bdf8;
+      box-shadow: 0 8px 20px rgba(14, 165, 233, 0.08);
+    }
+
+    .dev-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+    }
+
+    .dev-badge {
+      font-size: 0.78rem;
+      font-weight: 700;
+      padding: 4px 10px;
+      border-radius: 6px;
+      background: #f1f5f9;
+      color: #475569;
+    }
+
+    .status-pill {
+      font-size: 0.85rem;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .status-pill.on {
+      color: #10b981;
+    }
+
+    .status-pill.off {
+      color: #64748b;
+    }
+
+    .btn-on {
+      background: #10b981;
+      color: white;
+      border: none;
+      padding: 10px 16px;
+      border-radius: 10px;
+      cursor: pointer;
+      font-weight: 600;
+      width: 100%;
+    }
+
+    .btn-off {
+      background: #e2e8f0;
+      color: #334155;
+      border: none;
+      padding: 10px 16px;
+      border-radius: 10px;
+      cursor: pointer;
+      font-weight: 600;
+      width: 100%;
+    }
+  </style>
 </head>
 
 <body>
-  <header>
-    <h1>Умный дом</h1>
-    <nav>
-      <a href="/dashboard">Кабинет</a>
-      <a href="/pricing.html">Тарифы</a>
-      <a href="/products.html">Продукция</a>
-      <a href="/admin">Админка</a>
-      <a href="/logout">Выйти</a>
-    </nav>
+  <header class="navbar">
+    <div class="nav-container">
+      <a href="/" class="logo">🏠 <span>Умный Дом</span></a>
+      <nav class="nav-links">
+        <a href="/">Главная</a>
+        <a href="/products.html">Продукция</a>
+        <a href="/pricing.html">Тарифы</a>
+        <a href="/about.html">О нас</a>
+      </nav>
+    </div>
   </header>
-  <main>
-    <h2>Личный кабинет</h2>
-    <p class="muted" id="greeting"></p>
 
-    <div class="card">
-      <h3>Мои устройства</h3>
-      <div id="devices"></div>
-      <form id="addDeviceForm" style="margin-top:1rem;">
-        <input name="name" placeholder="Название устройства" required>
-        <select name="type">
-          <option value="light">Свет</option>
-          <option value="climate">Климат</option>
-          <option value="sensor">Датчик</option>
-        </select>
-        <button type="submit">Добавить устройство</button>
-      </form>
+  <main class="container">
+    <div class="dash-top">
+      <div>
+        <span class="section-badge">Центр управления</span>
+        <h1 id="greeting" style="font-size: 2rem; font-weight: 800;">Личный кабинет</h1>
+        <p style="color: var(--muted);">Все изменения мгновенно синхронизируются с облачной базой данных.</p>
+      </div>
+      <div id="counter-box" class="card"
+        style="padding: 14px 22px; flex-direction: row; align-items: center; gap: 14px;">
+        <span style="font-size: 1.5rem;">📡</span>
+        <div>
+          <div style="font-weight: 800; font-size: 1.1rem;" id="active-count">0 / 0</div>
+          <div style="font-size: 0.8rem; color: var(--muted);">Активных устройств</div>
+        </div>
+      </div>
     </div>
 
-    <div class="card">
-      <h3>Мои подписки</h3>
-      <div id="subscriptions"></div>
-    </div>
+    <form class="add-panel" id="addForm">
+      <input type="text" id="devName" placeholder="Название нового устройства (например, Торшер в спальне)" required>
+      <select id="devType">
+        <option value="light">💡 Освещение</option>
+        <option value="climate">❄️ Климат</option>
+        <option value="sensor">📡 Датчик</option>
+        <option value="appliance">🔌 Техника</option>
+      </select>
+      <button type="submit" class="btn">+ Добавить устройство</button>
+    </form>
 
-    <div class="card">
-      <h3>Мои заказы</h3>
-      <div id="orders"></div>
-    </div>
+    <div class="devices-grid" id="list">Загрузка устройств...</div>
   </main>
 
+  <script src="/nav.js"></script>
   <script>
-    async function loadAll() {
-      const [me, d, s, o] = await Promise.all([
-        fetch('/api/me').then(r => r.json()),
-        fetch('/api/my-devices').then(r => r.json()),
-        fetch('/api/my-subscriptions').then(r => r.json()),
-        fetch('/api/my-orders').then(r => r.json())
-      ]);
+    const typeLabels = {
+      light: '💡 Освещение',
+      climate: '❄️ Климат',
+      sensor: '📡 Датчик',
+      appliance: '🔌 Техника',
+      device: '⚙️ Устройство'
+    };
 
-      if (me.authenticated) {
-        document.getElementById('greeting').textContent = `Привет, ${me.userName}!`;
-      }
-
-      document.getElementById('devices').innerHTML = d.devices.map(x => `
-        <div style="display:flex;justify-content:space-between;align-items:center;padding:0.5rem 0;border-bottom:1px solid #e2e8f0;">
-          <span>${x.name} <span class="badge ${x.status === 'on' ? 'badge-on' : 'badge-off'}">${x.status}</span></span>
-          <span>
-            <button onclick="toggleDevice(${x.id})">Переключить</button>
-            <button onclick="deleteDevice(${x.id})" style="background:#dc2626;">Удалить</button>
-          </span>
-        </div>
-      `).join('') || '<p class="muted">Нет устройств</p>';
-
-      document.getElementById('subscriptions').innerHTML = s.map(x => `
-        <p>${x.name} — ${x.price} ₽ (до ${x.expires_at ? new Date(x.expires_at).toLocaleDateString() : '—'})</p>
-      `).join('') || '<p class="muted">Нет подписок</p>';
-
-      document.getElementById('orders').innerHTML = o.map(x => `
-        <p>Заказ #${x.id} — ${x.total} ₽ — <span class="badge">${x.status}</span></p>
-      `).join('') || '<p class="muted">Нет заказов</p>';
+    function updateStats() {
+      const total = document.querySelectorAll('.dev-card').length;
+      const active = document.querySelectorAll('.dev-card.active-card').length;
+      document.getElementById('active-count').textContent = `${active} из ${total}`;
     }
 
-    async function toggleDevice(id) {
+    async function loadDevices() {
+      const res = await fetch('/api/my-devices');
+      if (!res.ok) return window.location.href = '/login.html';
+      const data = await res.json();
+
+      document.getElementById('greeting').textContent = `Добро пожаловать, ${data.userName}!`;
+      const list = document.getElementById('list');
+      list.innerHTML = '';
+
+      data.devices.forEach(dev => {
+        const isOn = dev.status === 'on';
+        const div = document.createElement('div');
+        div.id = `card-${dev.id}`;
+        div.className = `dev-card ${isOn ? 'active-card' : ''}`;
+        div.innerHTML = `
+          <div>
+            <div class="dev-head">
+              <span class="dev-badge">${typeLabels[dev.type] || dev.type}</span>
+              <span id="st-${dev.id}" class="status-pill ${isOn ? 'on' : 'off'}">
+                ● ${isOn ? 'Включено' : 'Выключено'}
+              </span>
+            </div>
+            <h3 style="margin-top: 14px; font-size: 1.15rem;">${dev.name}</h3>
+          </div>
+          <button id="btn-${dev.id}" class="${isOn ? 'btn-on' : 'btn-off'}" onclick="toggle(${dev.id})">
+            ${isOn ? 'Выключить' : 'Включить'}
+          </button>
+        `;
+        list.appendChild(div);
+      });
+      updateStats();
+    }
+
+    async function toggle(id) {
       const res = await fetch(`/api/devices/${id}/toggle`, { method: 'POST' });
       const data = await res.json();
-      if (data.status) loadAll();
+      const isOn = data.status === 'on';
+
+      const card = document.getElementById(`card-${id}`);
+      card.classList.toggle('active-card', isOn);
+
+      const st = document.getElementById(`st-${id}`);
+      st.textContent = isOn ? '● Включено' : '● Выключено';
+      st.className = `status-pill ${isOn ? 'on' : 'off'}`;
+
+      const btn = document.getElementById(`btn-${id}`);
+      btn.textContent = isOn ? 'Выключить' : 'Включить';
+      btn.className = isOn ? 'btn-on' : 'btn-off';
+      updateStats();
     }
 
-    async function deleteDevice(id) {
-      if (!confirm('Удалить устройство?')) return;
-      await fetch(`/api/my-devices/${id}`, { method: 'DELETE' });
-      loadAll();
-    }
-
-    document.getElementById('addDeviceForm').addEventListener('submit', async (e) => {
+    document.getElementById('addForm').addEventListener('submit', async (e) => {
       e.preventDefault();
-      const name = e.target.name.value;
-      const type = e.target.type.value;
-      const res = await fetch('/api/my-devices', {
+      const name = document.getElementById('devName').value;
+      const type = document.getElementById('devType').value;
+      await fetch('/api/my-devices', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ name, type })
       });
-      if (res.ok) {
-        e.target.reset();
-        loadAll();
-      }
+      document.getElementById('devName').value = '';
+      loadDevices();
     });
 
-    loadAll();
+    loadDevices();
   </script>
 </body>
 

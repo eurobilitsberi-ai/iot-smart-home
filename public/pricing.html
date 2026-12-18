@@ -3,48 +3,100 @@
 
 <head>
   <meta charset="UTF-8">
-  <title>Тарифы — Умный дом</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Тарифы — Умный Дом</title>
   <link rel="stylesheet" href="/style.css">
 </head>
 
 <body>
-  <header>
-    <h1>Умный дом</h1>
-    <nav>
-      <a href="/dashboard">Кабинет</a>
-      <a href="/pricing.html">Тарифы</a>
-      <a href="/products.html">Продукция</a>
-      <a href="/admin">Админка</a>
-      <a href="/logout">Выйти</a>
-    </nav>
+  <header class="navbar">
+    <div class="nav-container">
+      <a href="/" class="logo">🏠 <span>Умный Дом</span></a>
+      <nav class="nav-links">
+        <a href="/">Главная</a>
+        <a href="/products.html">Продукция</a>
+        <a href="/pricing.html" class="active">Тарифы</a>
+        <a href="/about.html">О нас</a>
+        <a href="/login.html" class="btn btn-outline">Вход</a>
+        <a href="/register.html" class="btn">Начать бесплатно</a>
+      </nav>
+    </div>
   </header>
-  <main>
-    <h2>Тарифы</h2>
-    <div class="grid" id="plans"></div>
+
+  <main class="container">
+    <div class="section-header">
+      <span class="section-badge">Прозрачные условия</span>
+      <h2>Выберите тариф под размер вашего жилья</h2>
+      <p>Начните бесплатно без привязки банковской карты и переходите на расширенный план в любой момент.</p>
+    </div>
+
+    <div class="grid-3">
+      <div class="card">
+        <h3>Старт</h3>
+        <p>Для знакомства с платформой и небольшой квартиры.</p>
+        <div class="price">0 ₽ <span>/ навсегда</span></div>
+        <ul class="feature-list">
+          <li>До 5 подключённых устройств</li>
+          <li>3 виртуальных демо-устройства сразу</li>
+          <li>Управление Вкл/Выкл в реальном времени</li>
+          <li>Хранение истории в облачной БД</li>
+        </ul>
+        <a href="/register.html" class="btn btn-outline" style="width: 100%;">Начать бесплатно</a>
+      </div>
+
+      <div class="card popular">
+        <span class="popular-tag">Выбор пользователей</span>
+        <h3>Комфорт</h3>
+        <p>Оптимально для 2–3 комнатной квартиры с климатом и светом.</p>
+        <div class="price">390 ₽ <span>/ в месяц</span></div>
+        <ul class="feature-list">
+          <li>До 30 подключённых устройств</li>
+          <li>Неограниченное добавление приборов</li>
+          <li>Сценарии автоматизации по времени</li>
+          <li>Приоритетный отклик сервера</li>
+        </ul>
+        <a href="/register.html" class="btn" style="width: 100%;">Подключить Комфорт</a>
+      </div>
+
+      <div class="card">
+        <h3>Коттедж Pro</h3>
+        <p>Для загородных домов, офисов и больших систем безопасности.</p>
+        <div class="price">890 ₽ <span>/ в месяц</span></div>
+        <ul class="feature-list">
+          <li>Безлимитное количество устройств</li>
+          <li>Семейный доступ для всех жильцов</li>
+          <li>Расширенный журнал событий</li>
+          <li>Персональная техподдержка 24/7</li>
+        </ul>
+        <a href="/register.html" class="btn btn-outline" style="width: 100%;">Выбрать Коттедж Pro</a>
+      </div>
+    </div>
+
+    <!-- Блок частых вопросов -->
+    <div style="max-width: 780px; margin: 72px auto 0;">
+      <div class="section-header" style="margin-bottom: 32px;">
+        <h2>Частые вопросы</h2>
+      </div>
+      <div class="card" style="margin-bottom: 16px;">
+        <h3>Нужно ли покупать специальный хаб для работы?</h3>
+        <p>Нет, все совместимые Wi-Fi устройства подключаются напрямую к нашему облачному серверу.</p>
+      </div>
+      <div class="card" style="margin-bottom: 16px;">
+        <h3>Могу ли я протестировать кабинет без покупки оборудования?</h3>
+        <p>Да! Сразу после бесплатной регистрации в вашем личном кабинете появятся 3 готовых устройства, которыми можно
+          управлять и добавлять новые.</p>
+      </div>
+    </div>
   </main>
 
-  <script>
-    async function loadPlans() {
-      const res = await fetch('/api/plans');
-      const plans = await res.json();
-      document.getElementById('plans').innerHTML = plans.map(p => `
-        <div class="card">
-          <h3>${p.name}</h3>
-          <p class="muted">${p.description || ''}</p>
-          <p class="price">${p.price} ₽/мес</p>
-          <button onclick="subscribe(${p.id})">Подписаться</button>
-        </div>
-      `).join('');
-    }
+  <footer class="site-footer">
+    <div class="footer-bottom" style="margin-top: 0;">
+      <span>© 2026 Платформа «Умный Дом». Все права защищены.</span>
+      <span><a href="/" style="color: #94a3b8;">На главную</a></span>
+    </div>
+  </footer>
 
-    async function subscribe(id) {
-      const res = await fetch(`/api/subscribe/${id}`, { method: 'POST' });
-      const data = await res.json();
-      alert(data.ok ? 'Подписка оформлена!' : data.error);
-    }
-
-    loadPlans();
-  </script>
+  <script src="/nav.js"></script>
 </body>
 
 </html>

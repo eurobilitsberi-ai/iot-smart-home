@@ -3,43 +3,93 @@
 
 <head>
   <meta charset="UTF-8">
-  <title>О нас — Мой умный дом</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>О нас — Умный Дом</title>
   <link rel="stylesheet" href="/style.css">
 </head>
 
 <body>
   <header class="navbar">
     <div class="nav-container">
-      <a href="/" class="logo">🏠 Умный Дом</a>
+      <a href="/" class="logo">🏠 <span>Умный Дом</span></a>
       <nav class="nav-links">
         <a href="/">Главная</a>
         <a href="/products.html">Продукция</a>
         <a href="/pricing.html">Тарифы</a>
         <a href="/about.html" class="active">О нас</a>
         <a href="/login.html" class="btn btn-outline">Вход</a>
-        <a href="/dashboard" class="btn">Кабинет</a>
+        <a href="/register.html" class="btn">Начать бесплатно</a>
       </nav>
     </div>
   </header>
 
   <main class="container">
-    <div class="card">
-      <h1>О проекте «Мой умный дом»</h1>
-      <br>
-      <p>Мы создаём доступную и надёжную IoT-платформу для автоматизации жилых и офисных помещений. Наша цель —
-        объединить управление освещением, климатом и датчиками в одном понятном интерфейсе без привязки к дорогим
-        закрытым хабам.</p>
-      <br>
-      <h3>Технологический стек</h3>
-      <p>Серверная часть построена на <strong>Node.js + Express</strong> с хранением состояний устройств в облачной
-        реляционной базе данных <strong>MySQL</strong>.</p>
-      <br>
-      <h3>Контакты</h3>
-      <p>Email поддержки: support@iot-smarthome.ru<br>Режим работы: круглосуточно (облачный мониторинг)</p>
+    <div class="section-header">
+      <span class="section-badge">О платформе</span>
+      <h2>Делаем технологии умного дома понятными каждому</h2>
+      <p>Мы разрабатываем быструю и безопасную облачную экосистему для автоматизации квартир, домов и офисов.</p>
+    </div>
+
+    <div class="grid-3" style="margin-bottom: 48px;">
+      <div class="card">
+        <div class="icon-box">🎯</div>
+        <h3>Наша миссия</h3>
+        <p>Избавить пользователей от зоопарка разных приложений. Весь свет, климат и датчики должны управляться из
+          одного окна.</p>
+      </div>
+      <div class="card">
+        <div class="icon-box">⚙️</div>
+        <h3>Современный стек</h3>
+        <p>Бэкенд построен на <strong>Node.js + Express</strong>, данные пользователей и устройств надёжно хранятся в
+          облачной базе <strong>MySQL</strong>.</p>
+      </div>
+      <div class="card">
+        <div class="icon-box">🛡️</div>
+        <h3>Приватность прежде всего</h3>
+        <p>Мы используем криптографическое хэширование паролей и изолированные серверные сессии для защиты каждого
+          аккаунта.</p>
+      </div>
+    </div>
+
+    <div class="grid-3" id="contacts" style="grid-template-columns: 1fr 1fr;">
+      <div class="card">
+        <h3>Контакты и поддержка</h3>
+        <p style="margin-top: 10px;">Есть вопросы по подключению устройств или работе личного кабинета? Наша команда на
+          связи каждый день.</p>
+        <div style="margin-top: 20px; line-height: 2;">
+          <div>📧 <strong>Email:</strong> support@iot-smarthome.ru</div>
+          <div>📞 <strong>Телефон:</strong> +7 (800) 555-35-35</div>
+          <div>🕒 <strong>Поддержка:</strong> 24/7 онлайн-мониторинг</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>Написать нам</h3>
+        <form
+          onsubmit="event.preventDefault(); alert('Спасибо! Ваше сообщение отправлено в службу поддержки.'); this.reset();"
+          style="margin-top: 14px;">
+          <div class="form-group">
+            <input type="text" placeholder="Ваше имя" required>
+          </div>
+          <div class="form-group">
+            <input type="email" placeholder="Ваш Email для ответа" required>
+          </div>
+          <div class="form-group">
+            <input type="text" placeholder="Ваш вопрос" required>
+          </div>
+          <button type="submit" class="btn" style="width: 100%;">Отправить сообщение</button>
+        </form>
+      </div>
     </div>
   </main>
 
-  <footer>© 2026 Платформа «Мой умный дом»</footer>
+  <footer class="site-footer">
+    <div class="footer-bottom" style="margin-top: 0;">
+      <span>© 2026 Платформа «Умный Дом». Все права защищены.</span>
+      <span><a href="/" style="color: #94a3b8;">На главную</a></span>
+    </div>
+  </footer>
+
   <script src="/nav.js"></script>
 </body>
 

@@ -3,52 +3,161 @@
 
 <head>
   <meta charset="UTF-8">
-  <title>Продукция — Умный дом</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Продукция — Умный Дом</title>
   <link rel="stylesheet" href="/style.css">
+  <style>
+    .filters {
+      display: flex;
+      gap: 10px;
+      justify-content: center;
+      flex-wrap: wrap;
+      margin-bottom: 36px;
+    }
+
+    .filter-btn {
+      padding: 8px 18px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: #fff;
+      cursor: pointer;
+      font-weight: 600;
+      color: var(--muted);
+      transition: all 0.2s;
+    }
+
+    .filter-btn.active,
+    .filter-btn:hover {
+      background: var(--primary);
+      color: #fff;
+      border-color: var(--primary);
+    }
+
+    .product-tag {
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: var(--primary-dark);
+      background: #e0f2fe;
+      padding: 4px 10px;
+      border-radius: 6px;
+      align-self: flex-start;
+      margin-bottom: 12px;
+    }
+
+    .specs {
+      font-size: 0.85rem;
+      color: #475569;
+      background: #f8fafc;
+      padding: 10px 12px;
+      border-radius: 8px;
+      margin: 14px 0;
+    }
+  </style>
 </head>
 
 <body>
-  <header>
-    <h1>Умный дом</h1>
-    <nav>
-      <a href="/dashboard">Кабинет</a>
-      <a href="/pricing.html">Тарифы</a>
-      <a href="/products.html">Продукция</a>
-      <a href="/admin">Админка</a>
-      <a href="/logout">Выйти</a>
-    </nav>
+  <header class="navbar">
+    <div class="nav-container">
+      <a href="/" class="logo">🏠 <span>Умный Дом</span></a>
+      <nav class="nav-links">
+        <a href="/">Главная</a>
+        <a href="/products.html" class="active">Продукция</a>
+        <a href="/pricing.html">Тарифы</a>
+        <a href="/about.html">О нас</a>
+        <a href="/login.html" class="btn btn-outline">Вход</a>
+        <a href="/register.html" class="btn">Начать бесплатно</a>
+      </nav>
+    </div>
   </header>
-  <main>
-    <h2>Наша продукция</h2>
-    <div class="grid" id="products"></div>
+
+  <main class="container">
+    <div class="section-header">
+      <span class="section-badge">Каталог оборудования</span>
+      <h2>Умные устройства для каждого уголка дома</h2>
+      <p>Подключаются по Wi-Fi напрямую к облачной платформе без покупки дорогих центральных шлюзов.</p>
+    </div>
+
+    <div class="filters">
+      <button class="filter-btn active" onclick="filterProducts('all', this)">Все устройства</button>
+      <button class="filter-btn" onclick="filterProducts('light', this)">Освещение</button>
+      <button class="filter-btn" onclick="filterProducts('climate', this)">Климат</button>
+      <button class="filter-btn" onclick="filterProducts('sensor', this)">Безопасность</button>
+      <button class="filter-btn" onclick="filterProducts('appliance', this)">Розетки и реле</button>
+    </div>
+
+    <div class="grid-3" id="products-grid">
+      <div class="card product-card" data-cat="light">
+        <span class="product-tag">Освещение</span>
+        <h3>💡 Умная LED-лампа SmartBulb E27</h3>
+        <p>Плавная регулировка яркости и цветовой температуры от тёплого 2700K до холодного 6500K.</p>
+        <div class="specs">Мощность: 10 Вт • Цоколь: E27 • Wi-Fi 2.4 ГГц</div>
+        <div class="price">1 490 ₽</div>
+        <a href="/dashboard" class="btn" style="width: 100%;">Подключить в кабинете</a>
+      </div>
+
+      <div class="card product-card" data-cat="climate">
+        <span class="product-tag">Климат-контроль</span>
+        <h3>❄️ ИК-контроллер кондиционера AirHub</h3>
+        <p>Превращает любой обычный кондиционер в умный. Управление режимами и температурой со смартфона.</p>
+        <div class="specs">Угол охвата: 360° • Встроенный термометр • Питание USB</div>
+        <div class="price">2 890 ₽</div>
+        <a href="/dashboard" class="btn" style="width: 100%;">Подключить в кабинете</a>
+      </div>
+
+      <div class="card product-card" data-cat="sensor">
+        <span class="product-tag">Безопасность</span>
+        <h3>📡 Датчик движения MotionSense Pro</h3>
+        <p>Мгновенно фиксирует движение в комнате на расстоянии до 7 метров с защитой от животных.</p>
+        <div class="specs">Батарея: до 2 лет • Угол обзора: 110° • Отклик &lt; 0.1 с</div>
+        <div class="price">2 190 ₽</div>
+        <a href="/dashboard" class="btn" style="width: 100%;">Подключить в кабинете</a>
+      </div>
+
+      <div class="card product-card" data-cat="appliance">
+        <span class="product-tag">Электропитание</span>
+        <h3>🔌 Умная Wi-Fi розетка PowerPlug</h3>
+        <p>Дистанционное включение обогревателей, торшеров и бытовой техники с защитой от перегрузки.</p>
+        <div class="specs">Нагрузка: до 16 А (3.5 кВт) • Энергомониторинг</div>
+        <div class="price">1 290 ₽</div>
+        <a href="/dashboard" class="btn" style="width: 100%;">Подключить в кабинете</a>
+      </div>
+
+      <div class="card product-card" data-cat="sensor">
+        <span class="product-tag">Безопасность</span>
+        <h3>🚪 Датчик открытия дверей и окон</h3>
+        <p>Контролирует закрытие входной двери, балкона и окон, отправляя статус в личный кабинет.</p>
+        <div class="specs">Монтаж: 3M скотч • Питание: CR2032 • Компактный корпус</div>
+        <div class="price">1 190 ₽</div>
+        <a href="/dashboard" class="btn" style="width: 100%;">Подключить в кабинете</a>
+      </div>
+
+      <div class="card product-card" data-cat="light">
+        <span class="product-tag">Освещение</span>
+        <h3>🌈 Умная RGBW LED-лента (5 метров)</h3>
+        <p>Контурная подсветка потолка, рабочего стола или кухни с выбором из 16 миллионов оттенков.</p>
+        <div class="specs">Длина: 5 м • Влагозащита IP65 • Блок питания в комплекте</div>
+        <div class="price">3 490 ₽</div>
+        <a href="/dashboard" class="btn" style="width: 100%;">Подключить в кабинете</a>
+      </div>
+    </div>
   </main>
 
+  <footer class="site-footer">
+    <div class="footer-bottom" style="margin-top: 0;">
+      <span>© 2026 Платформа «Умный Дом». Все права защищены.</span>
+      <span><a href="/" style="color: #94a3b8;">На главную</a></span>
+    </div>
+  </footer>
+
+  <script src="/nav.js"></script>
   <script>
-    async function loadProducts() {
-      const res = await fetch('/api/products');
-      const products = await res.json();
-      document.getElementById('products').innerHTML = products.map(p => `
-        <div class="card">
-          <h3>${p.name}</h3>
-          <p class="muted">${p.description || ''}</p>
-          <p class="price">${p.price} ₽</p>
-          <p class="muted">В наличии: ${p.stock}</p>
-          <button onclick="buy(${p.id})">Купить</button>
-        </div>
-      `).join('');
-    }
-
-    async function buy(id) {
-      const res = await fetch('/api/orders', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ items: [{ product_id: id, quantity: 1 }] })
+    function filterProducts(cat, btn) {
+      document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      document.querySelectorAll('.product-card').forEach(card => {
+        card.style.display = (cat === 'all' || card.dataset.cat === cat) ? 'flex' : 'none';
       });
-      const data = await res.json();
-      alert(data.ok ? `Заказ №${data.orderId} оформлен на ${data.total} ₽` : data.error);
     }
-
-    loadProducts();
   </script>
 </body>
 
