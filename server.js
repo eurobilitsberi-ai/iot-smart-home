@@ -47,6 +47,7 @@ const transporter = nodemailer.createTransport({
   },
 });
 
+
 // Инициализация базы данных
 async function initDb() {
   try {
