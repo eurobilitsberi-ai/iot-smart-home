@@ -86,58 +86,64 @@
     </div>
 
     <div class="grid-3" id="products-grid">
-      <div class="card product-card" data-cat="light">
+      <div class="card product-card" data-cat="light"
+           data-id="1" data-name="Умная LED-лампа SmartBulb E27" data-price="1490">
         <span class="product-tag">Освещение</span>
         <h3>💡 Умная LED-лампа SmartBulb E27</h3>
         <p>Плавная регулировка яркости и цветовой температуры от тёплого 2700K до холодного 6500K.</p>
         <div class="specs">Мощность: 10 Вт • Цоколь: E27 • Wi-Fi 2.4 ГГц</div>
         <div class="price">1 490 ₽</div>
-        <a href="/dashboard" class="btn" style="width: 100%;">Подключить в кабинете</a>
+        <button class="btn add-cart-btn" style="width: 100%;">🛒 В корзину</button>
       </div>
 
-      <div class="card product-card" data-cat="climate">
+      <div class="card product-card" data-cat="climate"
+           data-id="2" data-name="ИК-контроллер кондиционера AirHub" data-price="2890">
         <span class="product-tag">Климат-контроль</span>
         <h3>❄️ ИК-контроллер кондиционера AirHub</h3>
         <p>Превращает любой обычный кондиционер в умный. Управление режимами и температурой со смартфона.</p>
         <div class="specs">Угол охвата: 360° • Встроенный термометр • Питание USB</div>
         <div class="price">2 890 ₽</div>
-        <a href="/dashboard" class="btn" style="width: 100%;">Подключить в кабинете</a>
+        <button class="btn add-cart-btn" style="width: 100%;">🛒 В корзину</button>
       </div>
 
-      <div class="card product-card" data-cat="sensor">
+      <div class="card product-card" data-cat="sensor"
+           data-id="3" data-name="Датчик движения MotionSense Pro" data-price="2190">
         <span class="product-tag">Безопасность</span>
         <h3>📡 Датчик движения MotionSense Pro</h3>
         <p>Мгновенно фиксирует движение в комнате на расстоянии до 7 метров с защитой от животных.</p>
         <div class="specs">Батарея: до 2 лет • Угол обзора: 110° • Отклик &lt; 0.1 с</div>
         <div class="price">2 190 ₽</div>
-        <a href="/dashboard" class="btn" style="width: 100%;">Подключить в кабинете</a>
+        <button class="btn add-cart-btn" style="width: 100%;">🛒 В корзину</button>
       </div>
 
-      <div class="card product-card" data-cat="appliance">
+      <div class="card product-card" data-cat="appliance"
+           data-id="4" data-name="Умная Wi-Fi розетка PowerPlug" data-price="1290">
         <span class="product-tag">Электропитание</span>
         <h3>🔌 Умная Wi-Fi розетка PowerPlug</h3>
         <p>Дистанционное включение обогревателей, торшеров и бытовой техники с защитой от перегрузки.</p>
         <div class="specs">Нагрузка: до 16 А (3.5 кВт) • Энергомониторинг</div>
         <div class="price">1 290 ₽</div>
-        <a href="/dashboard" class="btn" style="width: 100%;">Подключить в кабинете</a>
+        <button class="btn add-cart-btn" style="width: 100%;">🛒 В корзину</button>
       </div>
 
-      <div class="card product-card" data-cat="sensor">
+      <div class="card product-card" data-cat="sensor"
+           data-id="5" data-name="Датчик открытия дверей и окон" data-price="1190">
         <span class="product-tag">Безопасность</span>
         <h3>🚪 Датчик открытия дверей и окон</h3>
         <p>Контролирует закрытие входной двери, балкона и окон, отправляя статус в личный кабинет.</p>
         <div class="specs">Монтаж: 3M скотч • Питание: CR2032 • Компактный корпус</div>
         <div class="price">1 190 ₽</div>
-        <a href="/dashboard" class="btn" style="width: 100%;">Подключить в кабинете</a>
+        <button class="btn add-cart-btn" style="width: 100%;">🛒 В корзину</button>
       </div>
 
-      <div class="card product-card" data-cat="light">
+      <div class="card product-card" data-cat="light"
+           data-id="6" data-name="Умная RGBW LED-лента (5 метров)" data-price="3490">
         <span class="product-tag">Освещение</span>
         <h3>🌈 Умная RGBW LED-лента (5 метров)</h3>
         <p>Контурная подсветка потолка, рабочего стола или кухни с выбором из 16 миллионов оттенков.</p>
         <div class="specs">Длина: 5 м • Влагозащита IP65 • Блок питания в комплекте</div>
         <div class="price">3 490 ₽</div>
-        <a href="/dashboard" class="btn" style="width: 100%;">Подключить в кабинете</a>
+        <button class="btn add-cart-btn" style="width: 100%;">🛒 В корзину</button>
       </div>
     </div>
   </main>
@@ -158,6 +164,18 @@
         card.style.display = (cat === 'all' || card.dataset.cat === cat) ? 'flex' : 'none';
       });
     }
+
+    document.querySelectorAll('.add-cart-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const card = btn.closest('.product-card');
+        addToCart({
+          kind: 'product',
+          id: Number(card.dataset.id),
+          name: card.dataset.name,
+          price: Number(card.dataset.price),
+        });
+      });
+    });
   </script>
 </body>
 
