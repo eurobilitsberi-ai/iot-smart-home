@@ -31,7 +31,7 @@
     </div>
 
     <div class="grid-3">
-      <div class="card">
+      <div class="card" data-plan-id="1" data-name="Старт" data-price="0">
         <h3>Старт</h3>
         <p>Для знакомства с платформой и небольшой квартиры.</p>
         <div class="price">0 ₽ <span>/ навсегда</span></div>
@@ -41,24 +41,24 @@
           <li>Управление Вкл/Выкл в реальном времени</li>
           <li>Хранение истории в облачной БД</li>
         </ul>
-        <a href="/register.html" class="btn btn-outline" style="width: 100%;">Начать бесплатно</a>
+        <button class="btn btn-outline add-plan-btn" style="width: 100%;">🛒 Оформить Старт</button>
       </div>
 
-      <div class="card popular">
+      <div class="card popular" data-plan-id="2" data-name="Комфорт" data-price="390">
         <span class="popular-tag">Выбор пользователей</span>
         <h3>Комфорт</h3>
         <p>Оптимально для 2–3 комнатной квартиры с климатом и светом.</p>
         <div class="price">390 ₽ <span>/ в месяц</span></div>
         <ul class="feature-list">
-          <li>До 30 подключённых устройств</li>
+          <li>До 20 подключённых устройств</li>
           <li>Неограниченное добавление приборов</li>
           <li>Сценарии автоматизации по времени</li>
           <li>Приоритетный отклик сервера</li>
         </ul>
-        <a href="/register.html" class="btn" style="width: 100%;">Подключить Комфорт</a>
+        <button class="btn add-plan-btn" style="width: 100%;">🛒 Оформить Комфорт</button>
       </div>
 
-      <div class="card">
+      <div class="card" data-plan-id="3" data-name="Коттедж Pro" data-price="890">
         <h3>Коттедж Pro</h3>
         <p>Для загородных домов, офисов и больших систем безопасности.</p>
         <div class="price">890 ₽ <span>/ в месяц</span></div>
@@ -68,7 +68,7 @@
           <li>Расширенный журнал событий</li>
           <li>Персональная техподдержка 24/7</li>
         </ul>
-        <a href="/register.html" class="btn btn-outline" style="width: 100%;">Выбрать Коттедж Pro</a>
+        <button class="btn btn-outline add-plan-btn" style="width: 100%;">🛒 Оформить Коттедж Pro</button>
       </div>
     </div>
 
@@ -97,6 +97,19 @@
   </footer>
 
   <script src="/nav.js"></script>
+  <script>
+    document.querySelectorAll('.add-plan-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const card = btn.closest('.card');
+        addToCart({
+          kind: 'plan',
+          id: Number(card.dataset.planId),
+          name: card.dataset.name,
+          price: Number(card.dataset.price),
+        });
+      });
+    });
+  </script>
 </body>
 
 </html>
