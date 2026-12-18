@@ -31,6 +31,7 @@ const pool = mysql.createPool({
   allowPublicKeyRetrieval: true,
 });
 
+// ==================== ИНИЦИАЛИЗАЦИЯ БД ====================
 async function initDb() {
   try {
     await pool.query(`
@@ -145,6 +146,7 @@ async function initDb() {
       )
     `);
 
+    // Тарифы: синхронизированы с pricing.html
     const [plansCount] = await pool.query('SELECT COUNT(*) AS c FROM plans');
     if (plansCount[0].c === 0) {
       await pool.query(`
@@ -153,8 +155,25 @@ async function initDb() {
         ('Комфорт', 390.00, 'До 20 устройств, сценарии автоматизации'),
         ('Коттедж Pro', 890.00, 'Безлимитно, семейный доступ, поддержка 24/7')
       `);
+    } else {
+      // Если таблица уже была создана со старыми тарифами — приводим к новым
+      const [oldPlans] = await pool.query(
+        "SELECT COUNT(*) AS c FROM plans WHERE name IN ('Базовый','Премиум')"
+      );
+      if (oldPlans[0].c > 0) {
+        await pool.query('DELETE FROM subscriptions');
+        await pool.query('DELETE FROM plans');
+        await pool.query(`
+          INSERT INTO plans (name, price, description) VALUES
+          ('Старт', 0.00, 'До 5 устройств, базовые функции'),
+          ('Комфорт', 390.00, 'До 20 устройств, сценарии автоматизации'),
+          ('Коттедж Pro', 890.00, 'Безлимитно, семейный доступ, поддержка 24/7')
+        `);
+        console.log('🔄 Тарифы обновлены до Старт/Комфорт/Коттедж Pro');
+      }
     }
 
+    // Товары: синхронизированы с products.html (ID 1–6)
     const [productsCount] = await pool.query('SELECT COUNT(*) AS c FROM products');
     if (productsCount[0].c === 0) {
       await pool.query(`
@@ -164,8 +183,32 @@ async function initDb() {
         ('Датчик движения MotionSense Pro', 2190.00, 'Фиксирует движение до 7 метров', 30),
         ('Умная Wi-Fi розетка PowerPlug', 1290.00, 'Дистанционное включение до 16 А', 40),
         ('Датчик открытия дверей и окон', 1190.00, 'Контроль дверей и окон', 35),
-        ('Умная RGBW LED-лента (5 м)', 3490.00, '16 миллионов оттенков, IP65', 15)
+        ('Умная RGBW LED-лента (5 метров)', 3490.00, '16 миллионов оттенков, IP65', 15)
       `);
+    } else {
+      // Если товаров меньше 6 — добиваем недостающие, чтобы ID 1–6 существовали
+      const [cnt] = await pool.query('SELECT COUNT(*) AS c FROM products');
+      if (cnt[0].c < 6) {
+        const existing = await pool.query('SELECT id FROM products');
+        const existingIds = existing[0].map(r => r.id);
+        const seed = [
+          { id: 1, name: 'Умная LED-лампа SmartBulb E27', price: 1490.00, desc: 'Плавная регулировка яркости и цветовой температуры', stock: 50 },
+          { id: 2, name: 'ИК-контроллер кондиционера AirHub', price: 2890.00, desc: 'Превращает обычный кондиционер в умный', stock: 25 },
+          { id: 3, name: 'Датчик движения MotionSense Pro', price: 2190.00, desc: 'Фиксирует движение до 7 метров', stock: 30 },
+          { id: 4, name: 'Умная Wi-Fi розетка PowerPlug', price: 1290.00, desc: 'Дистанционное включение до 16 А', stock: 40 },
+          { id: 5, name: 'Датчик открытия дверей и окон', price: 1190.00, desc: 'Контроль дверей и окон', stock: 35 },
+          { id: 6, name: 'Умная RGBW LED-лента (5 метров)', price: 3490.00, desc: '16 миллионов оттенков, IP65', stock: 15 },
+        ];
+        for (const p of seed) {
+          if (!existingIds.includes(p.id)) {
+            await pool.query(
+              'INSERT INTO products (id, name, price, description, stock) VALUES (?, ?, ?, ?, ?)',
+              [p.id, p.name, p.price, p.desc, p.stock]
+            );
+          }
+        }
+        console.log('➕ Дозаполнены товары до 6 позиций');
+      }
     }
 
     console.log('✅ Таблицы, права администратора и данные готовы');
@@ -175,7 +218,7 @@ async function initDb() {
 }
 initDb();
 
-// ---------- Лимиты тарифов ----------
+// ==================== ЛИМИТЫ ТАРИФОВ ====================
 const PLAN_LIMITS = {
   'Старт': 5,
   'Комфорт': 20,
@@ -200,7 +243,7 @@ async function getUserActiveSubscription(userId) {
   return rows[0] || null;
 }
 
-// ---------- Автопродление раз в минуту ----------
+// ==================== АВТОПРОДЛЕНИЕ ПОДПИСОК ====================
 setInterval(async () => {
   try {
     const [expired] = await pool.query(`
@@ -222,6 +265,7 @@ setInterval(async () => {
   }
 }, 60 * 1000);
 
+// ==================== ЛОГИРОВАНИЕ ====================
 async function logAction(userId, action, details, req) {
   try {
     const ip = req ? (req.headers['x-forwarded-for'] || req.socket.remoteAddress || '') : '';
@@ -234,6 +278,7 @@ async function logAction(userId, action, details, req) {
   }
 }
 
+// ==================== MIDDLEWARE ====================
 function requireAuth(req, res, next) {
   if (!req.session.userId) {
     return res.redirect('/login.html');
@@ -256,6 +301,7 @@ async function requireAdmin(req, res, next) {
   }
 }
 
+// ==================== API: ПОЛЬЗОВАТЕЛЬ ====================
 app.get('/api/me', async (req, res) => {
   if (!req.session.userId) return res.json({ authenticated: false });
   try {
@@ -294,6 +340,7 @@ app.get('/devices/:id', async (req, res) => {
   }
 });
 
+// ==================== РЕГИСТРАЦИЯ / ВХОД ====================
 app.post('/register', async (req, res) => {
   const { name, email, password } = req.body;
   try {
@@ -358,6 +405,7 @@ app.get('/logout', async (req, res) => {
   req.session.destroy(() => res.redirect('/'));
 });
 
+// ==================== ВОССТАНОВЛЕНИЕ ПАРОЛЯ ====================
 app.post('/api/forgot-password', async (req, res) => {
   const { email } = req.body;
   if (!email) return res.status(400).json({ error: 'Введите email' });
@@ -438,12 +486,9 @@ app.post('/api/reset-password', async (req, res) => {
   }
 });
 
+// ==================== СТРАНИЦЫ ====================
 app.get('/dashboard', requireAuth, (req, res) => {
   res.sendFile(path.join(__dirname, 'public', 'dashboard.html'));
-});
-
-app.get('/cart', (req, res) => {
-  res.sendFile(path.join(__dirname, 'public', 'cart.html'));
 });
 
 app.get('/admin', requireAuth, async (req, res) => {
@@ -458,6 +503,7 @@ app.get('/admin', requireAuth, async (req, res) => {
   }
 });
 
+// ==================== АДМИНКА ====================
 app.get('/api/admin/users', requireAdmin, async (req, res) => {
   try {
     const [users] = await pool.query(`
@@ -561,8 +607,9 @@ app.delete('/api/admin/users/:id', requireAdmin, async (req, res) => {
   }
 });
 
+// ==================== ТАРИФЫ / ПОДПИСКИ ====================
 app.get('/api/plans', async (req, res) => {
-  const [rows] = await pool.query('SELECT * FROM plans');
+  const [rows] = await pool.query('SELECT * FROM plans ORDER BY id ASC');
   res.json(rows);
 });
 
@@ -597,8 +644,11 @@ app.post('/api/subscribe/:planId', requireAuth, async (req, res) => {
 
     const active = await getUserActiveSubscription(req.session.userId);
     if (active) {
+      const expStr = active.expires_at
+        ? new Date(active.expires_at).toLocaleDateString('ru-RU')
+        : '—';
       return res.status(400).json({
-        error: `У вас уже активна подписка «${active.plan_name}» до ${new Date(active.expires_at).toLocaleDateString('ru-RU')}. Дождитесь окончания или отмените её.`
+        error: `У вас уже активна подписка «${active.plan_name}» до ${expStr}. Дождитесь окончания или отмените её в личном кабинете.`
       });
     }
 
@@ -641,8 +691,9 @@ app.get('/api/my-subscriptions', requireAuth, async (req, res) => {
   }
 });
 
+// ==================== ТОВАРЫ / ЗАКАЗЫ ====================
 app.get('/api/products', async (req, res) => {
-  const [rows] = await pool.query('SELECT * FROM products');
+  const [rows] = await pool.query('SELECT * FROM products ORDER BY id ASC');
   res.json(rows);
 });
 
@@ -700,6 +751,7 @@ app.get('/api/my-orders', requireAuth, async (req, res) => {
   }
 });
 
+// ==================== УСТРОЙСТВА ПОЛЬЗОВАТЕЛЯ ====================
 app.get('/api/my-devices', requireAuth, async (req, res) => {
   try {
     const [devices] = await pool.query(
@@ -786,6 +838,7 @@ app.delete('/api/my-devices/:id', requireAuth, async (req, res) => {
   }
 });
 
+// ==================== СТАРТ СЕРВЕРА ====================
 app.listen(port, '0.0.0.0', () => {
   console.log(`🚀 Сервер запущен на порту ${port}`);
 });
