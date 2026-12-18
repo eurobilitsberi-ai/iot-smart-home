@@ -8,15 +8,12 @@ const path = require('path');
 const app = express();
 const port = process.env.PORT || 3000;
 
-// Укажи здесь свою главную почту администратора
 const ADMIN_EMAIL = 'eurobilitsberi@gmail.com';
 
-// Middleware
 app.use(express.urlencoded({ extended: true }));
 app.use(express.json());
 app.use(express.static('public'));
 
-// Сессии
 app.use(session({
   secret: process.env.SESSION_SECRET || 'iot-smart-home-secret-2026',
   resave: false,
@@ -24,7 +21,6 @@ app.use(session({
   cookie: { maxAge: 24 * 60 * 60 * 1000 }
 }));
 
-// Подключение к MySQL
 const pool = mysql.createPool({
   host: process.env.MYSQLHOST || process.env.DB_HOST || '127.0.0.1',
   port: Number(process.env.MYSQLPORT || process.env.DB_PORT || 3306),
@@ -34,7 +30,6 @@ const pool = mysql.createPool({
   allowPublicKeyRetrieval: true,
 });
 
-// Инициализация базы данных и миграции
 async function initDb() {
   try {
     await pool.query(`
@@ -48,7 +43,6 @@ async function initDb() {
       )
     `);
 
-    // Добавляем колонки, если таблица была создана ранее
     const [createdCol] = await pool.query("SHOW COLUMNS FROM users LIKE 'created_at'");
     if (createdCol.length === 0) {
       await pool.query("ALTER TABLE users ADD COLUMN created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP");
@@ -59,7 +53,6 @@ async function initDb() {
       await pool.query("ALTER TABLE users ADD COLUMN role VARCHAR(20) DEFAULT 'user'");
     }
 
-    // Гарантированно назначаем роль admin главному аккаунту
     await pool.query("UPDATE users SET role = 'admin' WHERE email = ?", [ADMIN_EMAIL]);
 
     await pool.query(`
@@ -79,7 +72,6 @@ async function initDb() {
 }
 initDb();
 
-// Middleware: проверка входа
 function requireAuth(req, res, next) {
   if (!req.session.userId) {
     return res.redirect('/login.html');
@@ -87,7 +79,6 @@ function requireAuth(req, res, next) {
   next();
 }
 
-// Middleware: проверка прав администратора (с проверкой актуальной роли в БД)
 async function requireAdmin(req, res, next) {
   if (!req.session.userId) {
     return res.status(401).json({ error: 'Не авторизован' });
@@ -104,7 +95,6 @@ async function requireAdmin(req, res, next) {
   }
 }
 
-// Текущий пользователь для динамической навигации
 app.get('/api/me', async (req, res) => {
   if (!req.session.userId) {
     return res.json({ authenticated: false });
@@ -126,7 +116,6 @@ app.get('/api/me', async (req, res) => {
   }
 });
 
-// Старые API маршруты для совместимости
 app.get('/devices', async (req, res) => {
   try {
     const [rows] = await pool.query('SELECT * FROM devices');
@@ -148,7 +137,6 @@ app.get('/devices/:id', async (req, res) => {
   }
 });
 
-// Регистрация + 3 стартовых устройства
 app.post('/register', async (req, res) => {
   const { name, email, password } = req.body;
   try {
@@ -175,17 +163,16 @@ app.post('/register', async (req, res) => {
     req.session.userRole = role;
     res.redirect('/dashboard');
   } catch (err) {
-    res.status(400).send(`<h1>Ошибка</h1><p>Пользователь с такой почтой уже существует.</p><a href="/register.html">Назад</a>`);
+    res.status(400).send('<h1>Ошибка</h1><p>Пользователь с такой почтой уже существует.</p><a href="/register.html">Назад</a>');
   }
 });
 
-// Вход в систему
 app.post('/login', async (req, res) => {
   const { email, password } = req.body;
   try {
     const [rows] = await pool.query('SELECT * FROM users WHERE email = ?', [email]);
     if (rows.length === 0) {
-      return res.status(401).send(`<h1>Ошибка</h1><p>Неверная почта или пароль.</p><a href="/login.html">Назад</a>`);
+      return res.status(401).send('<h1>Ошибка</h1><p>Неверная почта или пароль.</p><a href="/login.html">Назад</a>');
     }
 
     const user = rows[0];
@@ -195,10 +182,9 @@ app.post('/login', async (req, res) => {
       : password === user.password;
 
     if (!isMatch) {
-      return res.status(401).send(`<h1>Ошибка</h1><p>Неверная почта или пароль.</p><a href="/login.html">Назад</a>`);
+      return res.status(401).send('<h1>Ошибка</h1><p>Неверная почта или пароль.</p><a href="/login.html">Назад</a>');
     }
 
-    // Если у пользователя нет устройств (например, старый аккаунт), создадим стартовые
     const [existingDevices] = await pool.query('SELECT id FROM devices WHERE user_id = ?', [user.id]);
     if (existingDevices.length === 0) {
       await pool.query(
@@ -221,17 +207,14 @@ app.post('/login', async (req, res) => {
   }
 });
 
-// Выход
 app.get('/logout', (req, res) => {
   req.session.destroy(() => res.redirect('/'));
 });
 
-// Личный кабинет
 app.get('/dashboard', requireAuth, (req, res) => {
   res.sendFile(path.join(__dirname, 'public', 'dashboard.html'));
 });
 
-// Страница админ-панели (с прямой проверкой роли в БД)
 app.get('/admin', requireAuth, async (req, res) => {
   try {
     const [rows] = await pool.query('SELECT role FROM users WHERE id = ?', [req.session.userId]);
@@ -245,7 +228,6 @@ app.get('/admin', requireAuth, async (req, res) => {
   }
 });
 
-// API Админа: список всех пользователей и количество их устройств
 app.get('/api/admin/users', requireAdmin, async (req, res) => {
   try {
     const [users] = await pool.query(`
@@ -261,7 +243,19 @@ app.get('/api/admin/users', requireAdmin, async (req, res) => {
   }
 });
 
-// API Админа: сброс пароля пользователя
+app.get('/api/admin/users/:id/devices', requireAdmin, async (req, res) => {
+  const id = Number(req.params.id);
+  try {
+    const [devices] = await pool.query(
+      'SELECT id, name, type, status FROM devices WHERE user_id = ?',
+      [id]
+    );
+    res.json(devices);
+  } catch (err) {
+    res.status(500).json({ error: 'Ошибка загрузки устройств' });
+  }
+});
+
 app.post('/api/admin/users/:id/reset-password', requireAdmin, async (req, res) => {
   const targetId = Number(req.params.id);
   const { newPassword } = req.body;
@@ -277,7 +271,6 @@ app.post('/api/admin/users/:id/reset-password', requireAdmin, async (req, res) =
   }
 });
 
-// API Админа: удалить аккаунт и все его устройства
 app.delete('/api/admin/users/:id', requireAdmin, async (req, res) => {
   const targetId = Number(req.params.id);
   if (targetId === req.session.userId) {
@@ -292,4 +285,49 @@ app.delete('/api/admin/users/:id', requireAdmin, async (req, res) => {
   }
 });
 
-// API личного кабинета: получить устройства пользователя
+app.get('/api/my-devices', requireAuth, async (req, res) => {
+  const [devices] = await pool.query(
+    'SELECT id, name, type, status FROM devices WHERE user_id = ? ORDER BY id DESC',
+    [req.session.userId]
+  );
+  res.json({ userName: req.session.userName, devices });
+});
+
+app.post('/api/my-devices', requireAuth, async (req, res) => {
+  const { name, type } = req.body;
+  if (!name) return res.status(400).json({ error: 'Укажите название' });
+  const [result] = await pool.query(
+    'INSERT INTO devices (name, type, status, user_id) VALUES (?, ?, ?, ?)',
+    [name, type || 'device', 'off', req.session.userId]
+  );
+  res.json({ id: result.insertId, name, type: type || 'device', status: 'off' });
+});
+
+app.post('/api/devices/:id/toggle', requireAuth, async (req, res) => {
+  const id = Number(req.params.id);
+  if (!Number.isInteger(id)) return res.status(400).json({ error: 'Invalid id' });
+  try {
+    const [rows] = await pool.query(
+      'SELECT id, status FROM devices WHERE id = ? AND user_id = ?',
+      [id, req.session.userId]
+    );
+    if (rows.length === 0) return res.status(404).json({ error: 'Not found' });
+    const newStatus = rows[0].status === 'on' ? 'off' : 'on';
+    await pool.query('UPDATE devices SET status = ? WHERE id = ?', [newStatus, id]);
+    res.json({ id, status: newStatus });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: 'Database error' });
+  }
+});
+
+app.delete('/api/my-devices/:id', requireAuth, async (req, res) => {
+  const id = Number(req.params.id);
+  if (!Number.isInteger(id)) return res.status(400).json({ error: 'Invalid id' });
+  await pool.query('DELETE FROM devices WHERE id = ? AND user_id = ?', [id, req.session.userId]);
+  res.json({ success: true });
+});
+
+app.listen(port, '0.0.0.0', () => {
+  console.log(`🚀 Сервер запущен на порту ${port}`);
+});
