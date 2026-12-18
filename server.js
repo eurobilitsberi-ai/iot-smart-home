@@ -4,21 +4,17 @@ const mysql = require('mysql2/promise');
 const session = require('express-session');
 const bcrypt = require('bcryptjs');
 const crypto = require('crypto');
-const nodemailer = require('nodemailer');
 const path = require('path');
 
 const app = express();
 const port = process.env.PORT || 3000;
 
-// Главный аккаунт администратора (только он видит всю базу пользователей)
 const ADMIN_EMAIL = 'eurobilitsberi@gmail.com';
 
-// Middleware
 app.use(express.urlencoded({ extended: true }));
 app.use(express.json());
 app.use(express.static('public'));
 
-// Сессии
 app.use(session({
   secret: process.env.SESSION_SECRET || 'iot-smart-home-secret-2026',
   resave: false,
@@ -26,7 +22,6 @@ app.use(session({
   cookie: { maxAge: 24 * 60 * 60 * 1000 }
 }));
 
-// Подключение к MySQL
 const pool = mysql.createPool({
   host: process.env.MYSQLHOST || process.env.DB_HOST || '127.0.0.1',
   port: Number(process.env.MYSQLPORT || process.env.DB_PORT || 3306),
@@ -36,19 +31,6 @@ const pool = mysql.createPool({
   allowPublicKeyRetrieval: true,
 });
 
-// Настройка почтового транспорта (SMTP)
-const transporter = nodemailer.createTransport({
-  host: process.env.SMTP_HOST || 'https://gmail.com',
-  port: Number(process.env.SMTP_PORT || 465),
-  secure: Number(process.env.SMTP_PORT || 465) === 465,
-  auth: {
-    user: process.env.SMTP_USER,
-    pass: process.env.SMTP_PASS,
-  },
-});
-
-
-// Инициализация базы данных
 async function initDb() {
   try {
     await pool.query(`
@@ -72,7 +54,6 @@ async function initDb() {
       await pool.query("ALTER TABLE users ADD COLUMN role VARCHAR(20) DEFAULT 'user'");
     }
 
-    // Только главный аккаунт имеет права admin, все остальные — обычные user
     await pool.query("UPDATE users SET role = 'user' WHERE email != ?", [ADMIN_EMAIL]);
     await pool.query("UPDATE users SET role = 'admin' WHERE email = ?", [ADMIN_EMAIL]);
 
@@ -96,14 +77,113 @@ async function initDb() {
       )
     `);
 
-    console.log('✅ Таблицы, права главного админа и сброс пароля готовы');
+    await pool.query(`
+      CREATE TABLE IF NOT EXISTS logs (
+        id INT AUTO_INCREMENT PRIMARY KEY,
+        user_id INT NULL,
+        action VARCHAR(100) NOT NULL,
+        details TEXT,
+        ip VARCHAR(45),
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE SET NULL
+      )
+    `);
+
+    await pool.query(`
+      CREATE TABLE IF NOT EXISTS plans (
+        id INT AUTO_INCREMENT PRIMARY KEY,
+        name VARCHAR(100) NOT NULL,
+        price DECIMAL(10,2) NOT NULL,
+        description TEXT
+      )
+    `);
+
+    await pool.query(`
+      CREATE TABLE IF NOT EXISTS subscriptions (
+        id INT AUTO_INCREMENT PRIMARY KEY,
+        user_id INT NOT NULL,
+        plan_id INT NOT NULL,
+        started_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        expires_at DATETIME NULL,
+        status VARCHAR(20) DEFAULT 'active',
+        FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+        FOREIGN KEY (plan_id) REFERENCES plans(id)
+      )
+    `);
+
+    await pool.query(`
+      CREATE TABLE IF NOT EXISTS products (
+        id INT AUTO_INCREMENT PRIMARY KEY,
+        name VARCHAR(150) NOT NULL,
+        price DECIMAL(10,2) NOT NULL,
+        description TEXT,
+        image_url VARCHAR(255),
+        stock INT DEFAULT 0
+      )
+    `);
+
+    await pool.query(`
+      CREATE TABLE IF NOT EXISTS orders (
+        id INT AUTO_INCREMENT PRIMARY KEY,
+        user_id INT NOT NULL,
+        total DECIMAL(10,2) NOT NULL,
+        status VARCHAR(20) DEFAULT 'new',
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+      )
+    `);
+
+    await pool.query(`
+      CREATE TABLE IF NOT EXISTS order_items (
+        id INT AUTO_INCREMENT PRIMARY KEY,
+        order_id INT NOT NULL,
+        product_id INT NOT NULL,
+        quantity INT NOT NULL,
+        price DECIMAL(10,2) NOT NULL,
+        FOREIGN KEY (order_id) REFERENCES orders(id) ON DELETE CASCADE,
+        FOREIGN KEY (product_id) REFERENCES products(id)
+      )
+    `);
+
+    const [plansCount] = await pool.query('SELECT COUNT(*) AS c FROM plans');
+    if (plansCount[0].c === 0) {
+      await pool.query(`
+        INSERT INTO plans (name, price, description) VALUES
+        ('Базовый', 0.00, '5 устройств'),
+        ('Комфорт', 499.00, '20 устройств, сценарии'),
+        ('Премиум', 999.00, 'Неограниченно, приоритетная поддержка')
+      `);
+    }
+
+    const [productsCount] = await pool.query('SELECT COUNT(*) AS c FROM products');
+    if (productsCount[0].c === 0) {
+      await pool.query(`
+        INSERT INTO products (name, price, description, stock) VALUES
+        ('Умный кондиционер', 29999.00, 'Управление со смартфона', 10),
+        ('Умная лампа', 1999.00, 'Цвет и яркость', 50),
+        ('Датчик температуры', 1499.00, 'Точность ±0.5°C', 30)
+      `);
+    }
+
+    console.log('✅ Таблицы, права администратора и данные готовы');
   } catch (err) {
     console.error('❌ Ошибка при инициализации БД:', err.message);
   }
 }
 initDb();
 
-// Проверка авторизации
+async function logAction(userId, action, details, req) {
+  try {
+    const ip = req ? (req.headers['x-forwarded-for'] || req.socket.remoteAddress || '') : '';
+    await pool.query(
+      'INSERT INTO logs (user_id, action, details, ip) VALUES (?, ?, ?, ?)',
+      [userId || null, action, details || null, String(ip).slice(0, 45)]
+    );
+  } catch (err) {
+    console.error('log error:', err.message);
+  }
+}
+
 function requireAuth(req, res, next) {
   if (!req.session.userId) {
     return res.redirect('/login.html');
@@ -111,7 +191,6 @@ function requireAuth(req, res, next) {
   next();
 }
 
-// Строгая проверка главного администратора
 async function requireAdmin(req, res, next) {
   if (!req.session.userId) {
     return res.status(401).json({ error: 'Не авторизован' });
@@ -127,7 +206,6 @@ async function requireAdmin(req, res, next) {
   }
 }
 
-// Текущий пользователь для динамической шапки
 app.get('/api/me', async (req, res) => {
   if (!req.session.userId) return res.json({ authenticated: false });
   try {
@@ -145,7 +223,6 @@ app.get('/api/me', async (req, res) => {
   }
 });
 
-// Старые API маршруты
 app.get('/devices', async (req, res) => {
   try {
     const [rows] = await pool.query('SELECT * FROM devices');
@@ -166,7 +243,7 @@ app.get('/devices/:id', async (req, res) => {
     res.status(500).json({ error: 'Database error' });
   }
 });
-// Регистрация + 3 стартовых устройства
+
 app.post('/register', async (req, res) => {
   const { name, email, password } = req.body;
   try {
@@ -191,13 +268,13 @@ app.post('/register', async (req, res) => {
     req.session.userId = userId;
     req.session.userName = name;
     req.session.userRole = role;
+    await logAction(userId, 'register', `email=${email}`, req);
     res.redirect('/dashboard');
   } catch (err) {
     res.status(400).send('<h1>Ошибка</h1><p>Пользователь с такой почтой уже существует.</p><a href="/register.html">Назад</a>');
   }
 });
 
-// Вход в систему
 app.post('/login', async (req, res) => {
   const { email, password } = req.body;
   try {
@@ -219,18 +296,18 @@ app.post('/login', async (req, res) => {
     req.session.userId = user.id;
     req.session.userName = user.name;
     req.session.userRole = user.email.toLowerCase() === ADMIN_EMAIL.toLowerCase() ? 'admin' : 'user';
+    await logAction(user.id, 'login', `email=${email}`, req);
     res.redirect('/dashboard');
   } catch (err) {
     res.status(500).send('Ошибка сервера');
   }
 });
 
-// Выход
-app.get('/logout', (req, res) => {
+app.get('/logout', async (req, res) => {
+  if (req.session.userId) await logAction(req.session.userId, 'logout', null, req);
   req.session.destroy(() => res.redirect('/'));
 });
 
-// Запрос на сброс пароля по Email
 app.post('/api/forgot-password', async (req, res) => {
   const { email } = req.body;
   if (!email) return res.status(400).json({ error: 'Введите email' });
@@ -252,7 +329,7 @@ app.post('/api/forgot-password', async (req, res) => {
         return res.status(500).json({ error: 'Ключ RESEND_API_KEY не добавлен в Railway' });
       }
 
-      const mailRes = await fetch('https://resend.com', {
+      const mailRes = await fetch('https://api.resend.com/emails', {
         method: 'POST',
         headers: {
           'Authorization': `Bearer ${process.env.RESEND_API_KEY}`,
@@ -275,16 +352,15 @@ app.post('/api/forgot-password', async (req, res) => {
         const errData = await mailRes.json();
         throw new Error(errData.message || 'Ошибка Resend API');
       }
-
-
-      res.json({ success: true, message: 'Если аккаунт с таким email существует, мы отправили на него письмо со ссылкой.' });
-    } catch (err) {
-      console.error('Ошибка отправки письма:', err.message);
-      res.status(500).json({ error: 'Не удалось отправить письмо. Проверьте настройки SMTP.' });
     }
-  });
 
-// Установка нового пароля по токену из письма
+    res.json({ success: true, message: 'Если аккаунт с таким email существует, мы отправили на него письмо со ссылкой.' });
+  } catch (err) {
+    console.error('Ошибка отправки письма:', err.message);
+    res.status(500).json({ error: 'Не удалось отправить письмо. Проверьте настройки SMTP.' });
+  }
+});
+
 app.post('/api/reset-password', async (req, res) => {
   const { token, newPassword } = req.body;
   if (!token || !newPassword || newPassword.length < 6) {
@@ -312,12 +388,10 @@ app.post('/api/reset-password', async (req, res) => {
   }
 });
 
-// Личный кабинет
 app.get('/dashboard', requireAuth, (req, res) => {
   res.sendFile(path.join(__dirname, 'public', 'dashboard.html'));
 });
 
-// Закрытая админ-панель (только главный аккаунт)
 app.get('/admin', requireAuth, async (req, res) => {
   try {
     const [rows] = await pool.query('SELECT email, role FROM users WHERE id = ?', [req.session.userId]);
@@ -330,7 +404,6 @@ app.get('/admin', requireAuth, async (req, res) => {
   }
 });
 
-// API Админа: список пользователей
 app.get('/api/admin/users', requireAdmin, async (req, res) => {
   try {
     const [users] = await pool.query(`
@@ -346,7 +419,63 @@ app.get('/api/admin/users', requireAdmin, async (req, res) => {
   }
 });
 
-// API Админа: принудительный сброс пароля
+app.get('/api/admin/logs', requireAdmin, async (req, res) => {
+  try {
+    const [rows] = await pool.query(`
+      SELECT l.id, l.action, l.details, l.ip, l.created_at,
+             u.name AS user_name, u.email AS user_email
+      FROM logs l
+      LEFT JOIN users u ON u.id = l.user_id
+      ORDER BY l.id DESC
+      LIMIT 100
+    `);
+    res.json(rows);
+  } catch (err) {
+    res.status(500).json({ error: 'Ошибка загрузки логов' });
+  }
+});
+
+app.get('/api/admin/stats', requireAdmin, async (req, res) => {
+  try {
+    const [[users]] = await pool.query('SELECT COUNT(*) AS c FROM users');
+    const [[devices]] = await pool.query('SELECT COUNT(*) AS c FROM devices');
+    const [[orders]] = await pool.query('SELECT COUNT(*) AS c FROM orders');
+    const [[subs]] = await pool.query('SELECT COUNT(*) AS c FROM subscriptions');
+    res.json({ users: users.c, devices: devices.c, orders: orders.c, subscriptions: subs.c });
+  } catch (err) {
+    res.status(500).json({ error: 'Ошибка статистики' });
+  }
+});
+
+app.get('/api/admin/orders', requireAdmin, async (req, res) => {
+  try {
+    const [rows] = await pool.query(`
+      SELECT o.id, o.total, o.status, o.created_at, u.name AS user_name, u.email AS user_email
+      FROM orders o JOIN users u ON u.id = o.user_id
+      ORDER BY o.id DESC
+    `);
+    res.json(rows);
+  } catch (err) {
+    res.status(500).json({ error: 'Ошибка загрузки заказов' });
+  }
+});
+
+app.get('/api/admin/subscriptions', requireAdmin, async (req, res) => {
+  try {
+    const [rows] = await pool.query(`
+      SELECT s.id, s.status, s.started_at, s.expires_at,
+             u.name AS user_name, u.email AS user_email, p.name AS plan_name, p.price
+      FROM subscriptions s
+      JOIN users u ON u.id = s.user_id
+      JOIN plans p ON p.id = s.plan_id
+      ORDER BY s.id DESC
+    `);
+    res.json(rows);
+  } catch (err) {
+    res.status(500).json({ error: 'Ошибка загрузки подписок' });
+  }
+});
+
 app.post('/api/admin/users/:id/reset-password', requireAdmin, async (req, res) => {
   const targetId = Number(req.params.id);
   const { newPassword } = req.body;
@@ -356,13 +485,13 @@ app.post('/api/admin/users/:id/reset-password', requireAdmin, async (req, res) =
   try {
     const hashed = await bcrypt.hash(newPassword, 10);
     await pool.query('UPDATE users SET password = ? WHERE id = ?', [hashed, targetId]);
+    await logAction(req.session.userId, 'admin_reset_password', `target=${targetId}`, req);
     res.json({ success: true });
   } catch (err) {
     res.status(500).json({ error: 'Не удалось обновить пароль' });
   }
 });
 
-// API Админа: удаление аккаунта
 app.delete('/api/admin/users/:id', requireAdmin, async (req, res) => {
   const targetId = Number(req.params.id);
   if (targetId === req.session.userId) {
@@ -371,42 +500,164 @@ app.delete('/api/admin/users/:id', requireAdmin, async (req, res) => {
   try {
     await pool.query('DELETE FROM devices WHERE user_id = ?', [targetId]);
     await pool.query('DELETE FROM users WHERE id = ?', [targetId]);
+    await logAction(req.session.userId, 'admin_delete_user', `target=${targetId}`, req);
     res.json({ success: true });
   } catch (err) {
     res.status(500).json({ error: 'Ошибка при удалении аккаунта' });
   }
 });
 
-// API устройств пользователя
+app.get('/api/plans', async (req, res) => {
+  const [rows] = await pool.query('SELECT * FROM plans');
+  res.json(rows);
+});
+
+app.post('/api/subscribe/:planId', requireAuth, async (req, res) => {
+  const planId = Number(req.params.planId);
+  try {
+    const [plan] = await pool.query('SELECT * FROM plans WHERE id = ?', [planId]);
+    if (plan.length === 0) return res.status(404).json({ error: 'Тариф не найден' });
+    await pool.query(
+      'INSERT INTO subscriptions (user_id, plan_id, expires_at) VALUES (?, ?, DATE_ADD(NOW(), INTERVAL 30 DAY))',
+      [req.session.userId, planId]
+    );
+    await logAction(req.session.userId, 'subscribe', `plan=${planId}`, req);
+    res.json({ ok: true });
+  } catch (err) {
+    res.status(500).json({ error: 'Ошибка подписки' });
+  }
+});
+
+app.get('/api/my-subscriptions', requireAuth, async (req, res) => {
+  try {
+    const [rows] = await pool.query(`
+      SELECT s.id, p.name, p.price, s.started_at, s.expires_at, s.status
+      FROM subscriptions s JOIN plans p ON p.id = s.plan_id
+      WHERE s.user_id = ? ORDER BY s.id DESC
+    `, [req.session.userId]);
+    res.json(rows);
+  } catch (err) {
+    res.status(500).json({ error: 'Ошибка загрузки подписок' });
+  }
+});
+
+app.get('/api/products', async (req, res) => {
+  const [rows] = await pool.query('SELECT * FROM products');
+  res.json(rows);
+});
+
+app.post('/api/orders', requireAuth, async (req, res) => {
+  const { items } = req.body;
+  if (!Array.isArray(items) || items.length === 0) {
+    return res.status(400).json({ error: 'Корзина пуста' });
+  }
+  try {
+    let total = 0;
+    const details = [];
+    for (const item of items) {
+      const [prod] = await pool.query('SELECT id, price FROM products WHERE id = ?', [item.product_id]);
+      if (prod.length === 0) return res.status(400).json({ error: 'Товар не найден' });
+      const price = Number(prod[0].price);
+      total += price * item.quantity;
+      details.push({ product_id: item.product_id, quantity: item.quantity, price });
+    }
+    const [order] = await pool.query(
+      'INSERT INTO orders (user_id, total, status) VALUES (?, ?, ?)',
+      [req.session.userId, total, 'new']
+    );
+    const orderId = order.insertId;
+    for (const d of details) {
+      await pool.query(
+        'INSERT INTO order_items (order_id, product_id, quantity, price) VALUES (?, ?, ?, ?)',
+        [orderId, d.product_id, d.quantity, d.price]
+      );
+    }
+    await logAction(req.session.userId, 'create_order', `order=${orderId} total=${total}`, req);
+    res.json({ ok: true, orderId, total });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: 'Ошибка оформления заказа' });
+  }
+});
+
+app.get('/api/my-orders', requireAuth, async (req, res) => {
+  try {
+    const [orders] = await pool.query(
+      'SELECT id, total, status, created_at FROM orders WHERE user_id = ? ORDER BY id DESC',
+      [req.session.userId]
+    );
+    for (const o of orders) {
+      const [items] = await pool.query(`
+        SELECT oi.quantity, oi.price, p.name
+        FROM order_items oi JOIN products p ON p.id = oi.product_id
+        WHERE oi.order_id = ?
+      `, [o.id]);
+      o.items = items;
+    }
+    res.json(orders);
+  } catch (err) {
+    res.status(500).json({ error: 'Ошибка загрузки заказов' });
+  }
+});
+
 app.get('/api/my-devices', requireAuth, async (req, res) => {
-  const [devices] = await pool.query(
-    'SELECT id, name, type, status FROM devices WHERE user_id = ? ORDER BY id DESC',
-    [req.session.userId]
-  );
-  res.json({ userName: req.session.userName, devices });
+  try {
+    const [devices] = await pool.query(
+      'SELECT id, name, type, status FROM devices WHERE user_id = ? ORDER BY id DESC',
+      [req.session.userId]
+    );
+    res.json({ userName: req.session.userName, devices });
+  } catch (err) {
+    res.status(500).json({ error: 'Ошибка загрузки устройств' });
+  }
 });
 
 app.post('/api/my-devices', requireAuth, async (req, res) => {
   const { name, type } = req.body;
   if (!name) return res.status(400).json({ error: 'Укажите название' });
-  const [result] = await pool.query(
-    'INSERT INTO devices (name, type, status, user_id) VALUES (?, ?, ?, ?)',
-    [name, type || 'device', 'off', req.session.userId]
-  );
-  res.json({ id: result.insertId, name, type: type || 'device', status: 'off' });
+  try {
+    const [result] = await pool.query(
+      'INSERT INTO devices (name, type, status, user_id) VALUES (?, ?, ?, ?)',
+      [name, type || 'device', 'off', req.session.userId]
+    );
+    await logAction(req.session.userId, 'add_device', `name=${name}`, req);
+    res.json({ id: result.insertId, name, type: type || 'device', status: 'off' });
+  } catch (err) {
+    res.status(500).json({ error: 'Ошибка добавления устройства' });
+  }
 });
 
 app.post('/api/devices/:id/toggle', requireAuth, async (req, res) => {
   const id = Number(req.params.id);
-  const [rows] = await pool.query('SELECT status FROM devices WHERE id = ? AND user_id = ?', [id, req.session.userId]);
-  if (rows.length === 0) return res.status(404).json({ error: 'Не найдено' });
-
-  const newStatus = rows[0].status === 'on' ? 'off' : 'on';
-  await pool.query('UPDATE devices SET status = ? WHERE id = ?', [newStatus, id]);
-  res.json({ id, status: newStatus });
+  if (!Number.isInteger(id)) return res.status(400).json({ error: 'Invalid id' });
+  try {
+    const [rows] = await pool.query(
+      'SELECT id, status FROM devices WHERE id = ? AND user_id = ?',
+      [id, req.session.userId]
+    );
+    if (rows.length === 0) return res.status(404).json({ error: 'Not found' });
+    const newStatus = rows[0].status === 'on' ? 'off' : 'on';
+    await pool.query('UPDATE devices SET status = ? WHERE id = ?', [newStatus, id]);
+    await logAction(req.session.userId, 'toggle_device', `device=${id} status=${newStatus}`, req);
+    res.json({ id, status: newStatus });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: 'Database error' });
+  }
 });
 
-// Запуск сервера
+app.delete('/api/my-devices/:id', requireAuth, async (req, res) => {
+  const id = Number(req.params.id);
+  if (!Number.isInteger(id)) return res.status(400).json({ error: 'Invalid id' });
+  try {
+    await pool.query('DELETE FROM devices WHERE id = ? AND user_id = ?', [id, req.session.userId]);
+    await logAction(req.session.userId, 'delete_device', `device=${id}`, req);
+    res.json({ success: true });
+  } catch (err) {
+    res.status(500).json({ error: 'Ошибка удаления устройства' });
+  }
+});
+
 app.listen(port, '0.0.0.0', () => {
   console.log(`🚀 Сервер запущен на порту ${port}`);
 });
