@@ -4,116 +4,8 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Личный кабинет — Умный Дом</title>
+  <title>Тарифы — Умный Дом</title>
   <link rel="stylesheet" href="/style.css">
-  <style>
-    .dash-top {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      flex-wrap: wrap;
-      gap: 16px;
-      margin-bottom: 28px;
-    }
-
-    .add-panel {
-      background: #fff;
-      border: 1px solid var(--border);
-      padding: 20px;
-      border-radius: var(--radius);
-      margin-bottom: 32px;
-      display: flex;
-      gap: 12px;
-      flex-wrap: wrap;
-      align-items: center;
-    }
-
-    .add-panel input,
-    .add-panel select {
-      padding: 11px 14px;
-      border: 1px solid #cbd5e1;
-      border-radius: 10px;
-      font-size: 0.95rem;
-      flex: 1;
-      min-width: 200px;
-    }
-
-    .devices-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
-      gap: 20px;
-    }
-
-    .dev-card {
-      background: #fff;
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      padding: 22px;
-      display: flex;
-      flex-direction: column;
-      justify-content: space-between;
-      gap: 18px;
-      transition: all 0.2s;
-    }
-
-    .dev-card.active-card {
-      border-color: #38bdf8;
-      box-shadow: 0 8px 20px rgba(14, 165, 233, 0.08);
-    }
-
-    .dev-head {
-      display: flex;
-      justify-content: space-between;
-      align-items: flex-start;
-    }
-
-    .dev-badge {
-      font-size: 0.78rem;
-      font-weight: 700;
-      padding: 4px 10px;
-      border-radius: 6px;
-      background: #f1f5f9;
-      color: #475569;
-    }
-
-    .status-pill {
-      font-size: 0.85rem;
-      font-weight: 600;
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-    }
-
-    .status-pill.on {
-      color: #10b981;
-    }
-
-    .status-pill.off {
-      color: #64748b;
-    }
-
-    .btn-on {
-      background: #10b981;
-      color: white;
-      border: none;
-      padding: 10px 16px;
-      border-radius: 10px;
-      cursor: pointer;
-      font-weight: 600;
-      width: 100%;
-    }
-
-    .btn-off {
-      background: #e2e8f0;
-      color: #334155;
-      border: none;
-      padding: 10px 16px;
-      border-radius: 10px;
-      cursor: pointer;
-      font-weight: 600;
-      width: 100%;
-    }
-  </style>
 </head>
 
 <body>
@@ -123,125 +15,125 @@
       <nav class="nav-links">
         <a href="/">Главная</a>
         <a href="/products.html">Продукция</a>
-        <a href="/pricing.html">Тарифы</a>
+        <a href="/pricing.html" class="active">Тарифы</a>
         <a href="/about.html">О нас</a>
+        <a href="/login.html" class="btn btn-outline">Вход</a>
+        <a href="/register.html" class="btn">Начать бесплатно</a>
       </nav>
     </div>
   </header>
 
   <main class="container">
-    <div class="dash-top">
-      <div>
-        <span class="section-badge">Центр управления</span>
-        <h1 id="greeting" style="font-size: 2rem; font-weight: 800;">Личный кабинет</h1>
-        <p style="color: var(--muted);">Все изменения мгновенно синхронизируются с облачной базой данных.</p>
+    <div class="section-header">
+      <span class="section-badge">Прозрачные условия</span>
+      <h2>Выберите тариф под размер вашего жилья</h2>
+      <p>Начните бесплатно без привязки банковской карты или подключите расширенный план на 1 календарный месяц.</p>
+    </div>
+
+    <!-- Карточки тарифов -->
+    <div class="grid-3" style="margin-bottom: 72px;">
+      <!-- Тариф 1: Старт -->
+      <div class="card">
+        <h3>Старт</h3>
+        <p>Для знакомства с платформой и небольшой квартиры.</p>
+        <div class="price">0 ₽ <span>/ навсегда</span></div>
+        <ul class="feature-list">
+          <li>До 5 подключённых устройств</li>
+          <li>3 виртуальных демо-устройства сразу</li>
+          <li>Управление Вкл/Выкл в реальном времени</li>
+          <li>Хранение истории в облачной БД</li>
+        </ul>
+        <a href="/register.html" class="btn btn-outline" style="width: 100%;">Начать бесплатно</a>
       </div>
-      <div id="counter-box" class="card"
-        style="padding: 14px 22px; flex-direction: row; align-items: center; gap: 14px;">
-        <span style="font-size: 1.5rem;">📡</span>
-        <div>
-          <div style="font-weight: 800; font-size: 1.1rem;" id="active-count">0 / 0</div>
-          <div style="font-size: 0.8rem; color: var(--muted);">Активных устройств</div>
-        </div>
+
+      <!-- Тариф 2: Комфорт -->
+      <div class="card popular">
+        <span class="popular-tag">Выбор пользователей</span>
+        <h3>Комфорт</h3>
+        <p>Оптимально для 2–3 комнатной квартиры с климатом и светом.</p>
+        <div class="price">390 ₽ <span>/ в месяц</span></div>
+        <ul class="feature-list">
+          <li>До 30 подключённых устройств</li>
+          <li>Неограниченное добавление приборов</li>
+          <li>Быстрые сценарии («Я ушёл», «Уютный вечер»)</li>
+          <li>Приоритетный отклик сервера</li>
+        </ul>
+        <button type="button" class="btn" style="width: 100%;"
+          onclick="addToCart({ type: 'plan', name: 'Комфорт', price: 390 })">
+          🛒 В корзину • 390 ₽ / мес
+        </button>
+      </div>
+
+      <!-- Тариф 3: Коттедж Pro -->
+      <div class="card">
+        <h3>Коттедж Pro</h3>
+        <p>Для загородных домов, офисов и больших систем безопасности.</p>
+        <div class="price">890 ₽ <span>/ в месяц</span></div>
+        <ul class="feature-list">
+          <li>Безлимитное количество устройств</li>
+          <li>Все сценарии + режим охраны периметра</li>
+          <li>Семейный доступ для всех жильцов</li>
+          <li>Персональная техподдержка 24/7</li>
+        </ul>
+        <button type="button" class="btn" style="width: 100%;"
+          onclick="addToCart({ type: 'plan', name: 'Коттедж Pro', price: 890 })">
+          🛒 В корзину • 890 ₽ / мес
+        </button>
       </div>
     </div>
 
-    <form class="add-panel" id="addForm">
-      <input type="text" id="devName" placeholder="Название нового устройства (например, Торшер в спальне)" required>
-      <select id="devType">
-        <option value="light">💡 Освещение</option>
-        <option value="climate">❄️ Климат</option>
-        <option value="sensor">📡 Датчик</option>
-        <option value="appliance">🔌 Техника</option>
-      </select>
-      <button type="submit" class="btn">+ Добавить устройство</button>
-    </form>
+    <!-- Частые вопросы -->
+    <div class="section-header" style="margin-bottom: 36px;">
+      <span class="section-badge">FAQ</span>
+      <h2>Частые вопросы</h2>
+    </div>
 
-    <div class="devices-grid" id="list">Загрузка устройств...</div>
+    <div class="grid-3">
+      <div class="card">
+        <h3>Нужно ли покупать специальный хаб для работы?</h3>
+        <p>Нет, все совместимые Wi-Fi устройства подключаются напрямую к нашему облачному серверу без лишних шлюзов.</p>
+      </div>
+      <div class="card">
+        <h3>Как работает ежемесячная подписка?</h3>
+        <p>Тариф активируется сразу после оплаты ровно на 1 календарный месяц. Повторная покупка блокируется, пока текущий период активен.</p>
+      </div>
+      <div class="card">
+        <h3>Что изменится в кабинете после покупки?</h3>
+        <p>В личном кабинете увеличится лимит устройств и сразу разблокируются сценарии автоматизации, охрана периметра и гостевой доступ.</p>
+      </div>
+    </div>
   </main>
 
+  <footer class="site-footer">
+    <div class="footer-grid">
+      <div class="footer-col">
+        <a href="/" class="logo" style="color: #fff; margin-bottom: 14px;">🏠 <span>Умный Дом</span></a>
+        <p style="font-size: 0.9rem; max-width: 300px;">Облачная IoT-платформа для удалённого управления освещением, климатом и безопасностью.</p>
+      </div>
+      <div class="footer-col">
+        <h4>Платформа</h4>
+        <a href="/products.html">Продукция</a>
+        <a href="/pricing.html">Тарифы</a>
+        <a href="/dashboard">Личный кабинет</a>
+      </div>
+      <div class="footer-col">
+        <h4>Компания</h4>
+        <a href="/about.html">О проекте</a>
+        <a href="/about.html#contacts">Контакты</a>
+      </div>
+      <div class="footer-col">
+        <h4>Аккаунт</h4>
+        <a href="/login.html">Войти в систему</a>
+        <a href="/register.html">Регистрация</a>
+      </div>
+    </div>
+    <div class="footer-bottom">
+      <span>© 2026 Платформа «Умный Дом». Все права защищены.</span>
+      <span>Node.js • Express • MySQL Cloud</span>
+    </div>
+  </footer>
+
   <script src="/nav.js"></script>
-  <script>
-    const typeLabels = {
-      light: '💡 Освещение',
-      climate: '❄️ Климат',
-      sensor: '📡 Датчик',
-      appliance: '🔌 Техника',
-      device: '⚙️ Устройство'
-    };
-
-    function updateStats() {
-      const total = document.querySelectorAll('.dev-card').length;
-      const active = document.querySelectorAll('.dev-card.active-card').length;
-      document.getElementById('active-count').textContent = `${active} из ${total}`;
-    }
-
-    async function loadDevices() {
-      const res = await fetch('/api/my-devices');
-      if (!res.ok) return window.location.href = '/login.html';
-      const data = await res.json();
-
-      document.getElementById('greeting').textContent = `Добро пожаловать, ${data.userName}!`;
-      const list = document.getElementById('list');
-      list.innerHTML = '';
-
-      data.devices.forEach(dev => {
-        const isOn = dev.status === 'on';
-        const div = document.createElement('div');
-        div.id = `card-${dev.id}`;
-        div.className = `dev-card ${isOn ? 'active-card' : ''}`;
-        div.innerHTML = `
-          <div>
-            <div class="dev-head">
-              <span class="dev-badge">${typeLabels[dev.type] || dev.type}</span>
-              <span id="st-${dev.id}" class="status-pill ${isOn ? 'on' : 'off'}">
-                ● ${isOn ? 'Включено' : 'Выключено'}
-              </span>
-            </div>
-            <h3 style="margin-top: 14px; font-size: 1.15rem;">${dev.name}</h3>
-          </div>
-          <button id="btn-${dev.id}" class="${isOn ? 'btn-on' : 'btn-off'}" onclick="toggle(${dev.id})">
-            ${isOn ? 'Выключить' : 'Включить'}
-          </button>
-        `;
-        list.appendChild(div);
-      });
-      updateStats();
-    }
-
-    async function toggle(id) {
-      const res = await fetch(`/api/devices/${id}/toggle`, { method: 'POST' });
-      const data = await res.json();
-      const isOn = data.status === 'on';
-
-      const card = document.getElementById(`card-${id}`);
-      card.classList.toggle('active-card', isOn);
-
-      const st = document.getElementById(`st-${id}`);
-      st.textContent = isOn ? '● Включено' : '● Выключено';
-      st.className = `status-pill ${isOn ? 'on' : 'off'}`;
-
-      const btn = document.getElementById(`btn-${id}`);
-      btn.textContent = isOn ? 'Выключить' : 'Включить';
-      btn.className = isOn ? 'btn-on' : 'btn-off';
-      updateStats();
-    }
-
-    document.getElementById('addForm').addEventListener('submit', async (e) => {
-      e.preventDefault();
-      const name = document.getElementById('devName').value;
-      const type = document.getElementById('devType').value;
-      await fetch('/api/my-devices', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name, type })
-      });
-      document.getElementById('devName').value = '';
-      loadDevices();
-    });
-
-    loadDevices();
-  </script>
 </body>
 
 </html>
