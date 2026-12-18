@@ -3,7 +3,7 @@
 
 <head>
   <meta charset="UTF-8">
-  <title>Журнал пользователей — Мой умный дом</title>
+  <title>Админ-панель — Управление пользователями</title>
   <link rel="stylesheet" href="/style.css">
   <style>
     table {
@@ -29,17 +29,41 @@
       color: #334155;
     }
 
-    tr:hover {
-      background: #f1f5f9;
+    .role-admin {
+      background: #fee2e2;
+      color: #b91c1c;
+      padding: 3px 8px;
+      border-radius: 6px;
+      font-weight: 600;
+      font-size: 0.85rem;
     }
 
-    .badge {
+    .role-user {
       background: #e0f2fe;
       color: #0369a1;
-      padding: 4px 8px;
+      padding: 3px 8px;
       border-radius: 6px;
       font-size: 0.85rem;
-      font-family: monospace;
+    }
+
+    .btn-sm {
+      padding: 6px 12px;
+      font-size: 0.85rem;
+      border: none;
+      border-radius: 6px;
+      cursor: pointer;
+      font-weight: 600;
+      margin-right: 6px;
+    }
+
+    .btn-warn {
+      background: #f59e0b;
+      color: #fff;
+    }
+
+    .btn-danger {
+      background: #dc2626;
+      color: #fff;
     }
   </style>
 </head>
@@ -58,8 +82,8 @@
   </header>
 
   <main class="container">
-    <h1>Зарегистрированные пользователи</h1>
-    <p>Журнал аккаунтов из облачной базы данных MySQL (пароли защищены хэшированием по стандарту безопасности).</p>
+    <h1>Управление аккаунтами (Админ-панель)</h1>
+    <p>Просмотр всех зарегистрированных пользователей, сброс паролей и удаление учётных записей.</p>
 
     <table>
       <thead>
@@ -67,13 +91,15 @@
           <th>ID</th>
           <th>Имя</th>
           <th>Email</th>
-          <th>Пароль в БД</th>
+          <th>Роль</th>
+          <th>Устройств</th>
           <th>Дата регистрации</th>
+          <th>Действия</th>
         </tr>
       </thead>
       <tbody id="users-table">
         <tr>
-          <td colspan="5">Загрузка данных...</td>
+          <td colspan="7">Загрузка...</td>
         </tr>
       </tbody>
     </table>
@@ -82,8 +108,8 @@
   <script src="/nav.js"></script>
   <script>
     async function loadUsers() {
-      const res = await fetch('/api/users');
-      if (!res.ok) return window.location.href = '/login.html';
+      const res = await fetch('/api/admin/users');
+      if (!res.ok) return window.location.href = '/dashboard';
       const users = await res.json();
 
       const tbody = document.getElementById('users-table');
@@ -93,17 +119,56 @@
         const dateStr = u.created_at
           ? new Date(u.created_at).toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' })
           : '—';
+        const roleBadge = u.role === 'admin'
+          ? '<span class="role-admin">Админ</span>'
+          : '<span class="role-user">Пользователь</span>';
+
         const tr = document.createElement('tr');
         tr.innerHTML = `
           <td>#${u.id}</td>
           <td><strong>${u.name}</strong></td>
           <td>${u.email}</td>
-          <td><span class="badge">${u.passwordHashPreview}</span></td>
+          <td>${roleBadge}</td>
+          <td>${u.device_count} шт.</td>
           <td>${dateStr}</td>
+          <td>
+            <button class="btn-sm btn-warn" onclick="resetPassword(${u.id}, '${u.email}')">Сбросить пароль</button>
+            ${u.role !== 'admin' ? `<button class="btn-sm btn-danger" onclick="deleteUser(${u.id}, '${u.email}')">Удалить</button>` : ''}
+          </td>
         `;
         tbody.appendChild(tr);
       });
     }
+
+    async function resetPassword(id, email) {
+      const newPassword = prompt(`Введите новый пароль для пользователя ${email} (минимум 4 символа):`);
+      if (!newPassword) return;
+
+      const res = await fetch(`/api/admin/users/${id}/reset-password`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ newPassword })
+      });
+      const data = await res.json();
+      if (res.ok) {
+        alert(`Пароль для ${email} успешно сброшен и обновлён в базе!`);
+      } else {
+        alert(data.error || 'Ошибка сброса пароля');
+      }
+    }
+
+    async function deleteUser(id, email) {
+      if (!confirm(`Вы уверены, что хотите полностью удалить аккаунт ${email} и все его устройства?`)) return;
+
+      const res = await fetch(`/api/admin/users/${id}`, { method: 'DELETE' });
+      const data = await res.json();
+      if (res.ok) {
+        loadUsers();
+      } else {
+        alert(data.error || 'Ошибка удаления');
+      }
+    }
+
     loadUsers();
   </script>
 </body>

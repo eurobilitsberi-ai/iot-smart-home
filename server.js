@@ -36,13 +36,25 @@ async function initDb() {
         name VARCHAR(255) NOT NULL,
         email VARCHAR(255) UNIQUE NOT NULL,
         password VARCHAR(255) NOT NULL,
+        role VARCHAR(20) DEFAULT 'user',
         created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
       )
     `);
-    // Если таблица users была создана раньше без created_at — добавим колонку
-    const [cols] = await pool.query("SHOW COLUMNS FROM users LIKE 'created_at'");
-    if (cols.length === 0) {
+
+    // Миграция: добавляем колонки, если таблица была создана ранее
+    const [createdCol] = await pool.query("SHOW COLUMNS FROM users LIKE 'created_at'");
+    if (createdCol.length === 0) {
       await pool.query("ALTER TABLE users ADD COLUMN created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP");
+    }
+    const [roleCol] = await pool.query("SHOW COLUMNS FROM users LIKE 'role'");
+    if (roleCol.length === 0) {
+      await pool.query("ALTER TABLE users ADD COLUMN role VARCHAR(20) DEFAULT 'user'");
+    }
+
+    // Делаем самого первого пользователя администратором, если админов ещё нет
+    const [admins] = await pool.query("SELECT id FROM users WHERE role = 'admin'");
+    if (admins.length === 0) {
+      await pool.query("UPDATE users SET role = 'admin' ORDER BY id ASC LIMIT 1");
     }
 
     await pool.query(`
@@ -55,13 +67,14 @@ async function initDb() {
         FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
       )
     `);
-    console.log('✅ Таблицы готовы');
+    console.log('✅ Таблицы и роли готовы');
   } catch (err) {
-    console.error('❌ Ошибка при создании таблицы:', err.message);
+    console.error('❌ Ошибка при инициализации БД:', err.message);
   }
 }
 initDb();
 
+// Middleware: проверка входа
 function requireAuth(req, res, next) {
   if (!req.session.userId) {
     return res.redirect('/login.html');
@@ -69,10 +82,22 @@ function requireAuth(req, res, next) {
   next();
 }
 
-// Проверка статуса авторизации для динамической шапки сайта
+// Middleware: проверка прав администратора
+function requireAdmin(req, res, next) {
+  if (!req.session.userId) return res.status(401).json({ error: 'Не авторизован' });
+  if (req.session.userRole !== 'admin') return res.status(403).json({ error: 'Доступ только для администратора' });
+  next();
+}
+
+// Текущий пользователь для навигации
 app.get('/api/me', (req, res) => {
   if (req.session.userId) {
-    res.json({ authenticated: true, userId: req.session.userId, userName: req.session.userName });
+    res.json({
+      authenticated: true,
+      userId: req.session.userId,
+      userName: req.session.userName,
+      role: req.session.userRole || 'user'
+    });
   } else {
     res.json({ authenticated: false });
   }
@@ -100,14 +125,18 @@ app.get('/devices/:id', async (req, res) => {
   }
 });
 
-// Регистрация + 3 стартовых устройства
+// Регистрация
 app.post('/register', async (req, res) => {
   const { name, email, password } = req.body;
   try {
+    // Проверяем, есть ли уже пользователи: самый первый получает роль admin
+    const [countRows] = await pool.query('SELECT COUNT(*) AS cnt FROM users');
+    const role = countRows[0].cnt === 0 ? 'admin' : 'user';
+
     const hashedPassword = await bcrypt.hash(password, 10);
     const [result] = await pool.query(
-      'INSERT INTO users (name, email, password) VALUES (?, ?, ?)',
-      [name, email, hashedPassword]
+      'INSERT INTO users (name, email, password, role) VALUES (?, ?, ?, ?)',
+      [name, email, hashedPassword, role]
     );
     const userId = result.insertId;
 
@@ -122,6 +151,7 @@ app.post('/register', async (req, res) => {
 
     req.session.userId = userId;
     req.session.userName = name;
+    req.session.userRole = role;
     res.redirect('/dashboard');
   } catch (err) {
     res.status(400).send(`<h1>Ошибка</h1><p>Пользователь с такой почтой уже существует.</p><a href="/register.html">Назад</a>`);
@@ -147,20 +177,9 @@ app.post('/login', async (req, res) => {
       return res.status(401).send(`<h1>Ошибка</h1><p>Неверная почта или пароль.</p><a href="/login.html">Назад</a>`);
     }
 
-    const [existingDevices] = await pool.query('SELECT id FROM devices WHERE user_id = ?', [user.id]);
-    if (existingDevices.length === 0) {
-      await pool.query(
-        'INSERT INTO devices (name, type, status, user_id) VALUES ?',
-        [[
-          ['Умная лампа (Гостиная)', 'light', 'off', user.id],
-          ['Кондиционер', 'climate', 'off', user.id],
-          ['Датчик движения', 'sensor', 'on', user.id]
-        ]]
-      );
-    }
-
     req.session.userId = user.id;
     req.session.userName = user.name;
+    req.session.userRole = user.role || 'user';
     res.redirect('/dashboard');
   } catch (err) {
     res.status(500).send('Ошибка сервера');
@@ -175,30 +194,58 @@ app.get('/dashboard', requireAuth, (req, res) => {
   res.sendFile(path.join(__dirname, 'public', 'dashboard.html'));
 });
 
-// Страница списка пользователей (админ-журнал регистраций)
+// Страница админ-панели (только для role === 'admin')
 app.get('/admin', requireAuth, (req, res) => {
+  if (req.session.userRole !== 'admin') {
+    return res.status(403).send('<h1>403 Доступ запрещён</h1><p>Эта страница доступна только администратору.</p><a href="/dashboard">В кабинет</a>');
+  }
   res.sendFile(path.join(__dirname, 'public', 'admin.html'));
 });
 
-// API: получить всех зарегистрированных пользователей (без выдачи сырых паролей в открытом виде)
-app.get('/api/users', requireAuth, async (req, res) => {
+// API Админа: список всех пользователей и количество их устройств
+app.get('/api/admin/users', requireAdmin, async (req, res) => {
   try {
-    const [users] = await pool.query(
-      'SELECT id, name, email, password, created_at FROM users ORDER BY id DESC'
-    );
-    // Маскируем хэш пароля для безопасного отображения в интерфейсе, как на реальных проектах
-    const safeUsers = users.map(u => ({
-      id: u.id,
-      name: u.name,
-      email: u.email,
-      passwordHashPreview: u.password.startsWith('$2')
-        ? `${u.password.slice(0, 12)}... (bcrypt хэш)`
-        : '•••••••• (устаревший формат)',
-      created_at: u.created_at
-    }));
-    res.json(safeUsers);
+    const [users] = await pool.query(`
+      SELECT u.id, u.name, u.email, u.role, u.created_at, COUNT(d.id) AS device_count
+      FROM users u
+      LEFT JOIN devices d ON d.user_id = u.id
+      GROUP BY u.id
+      ORDER BY u.id ASC
+    `);
+    res.json(users);
   } catch (err) {
     res.status(500).json({ error: 'Ошибка загрузки пользователей' });
+  }
+});
+
+// API Админа: сброс пароля пользователя
+app.post('/api/admin/users/:id/reset-password', requireAdmin, async (req, res) => {
+  const targetId = Number(req.params.id);
+  const { newPassword } = req.body;
+  if (!newPassword || newPassword.length < 4) {
+    return res.status(400).json({ error: 'Пароль должен быть не короче 4 символов' });
+  }
+  try {
+    const hashed = await bcrypt.hash(newPassword, 10);
+    await pool.query('UPDATE users SET password = ? WHERE id = ?', [hashed, targetId]);
+    res.json({ success: true });
+  } catch (err) {
+    res.status(500).json({ error: 'Не удалось обновить пароль' });
+  }
+});
+
+// API Админа: удалить аккаунт (и все его устройства)
+app.delete('/api/admin/users/:id', requireAdmin, async (req, res) => {
+  const targetId = Number(req.params.id);
+  if (targetId === req.session.userId) {
+    return res.status(400).json({ error: 'Нельзя удалить свой собственный аккаунт администратора' });
+  }
+  try {
+    await pool.query('DELETE FROM devices WHERE user_id = ?', [targetId]);
+    await pool.query('DELETE FROM users WHERE id = ?', [targetId]);
+    res.json({ success: true });
+  } catch (err) {
+    res.status(500).json({ error: 'Ошибка при удалении аккаунта' });
   }
 });
 
