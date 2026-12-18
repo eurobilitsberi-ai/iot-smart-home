@@ -8,7 +8,7 @@ const path = require('path');
 const app = express();
 const port = process.env.PORT || 3000;
 
-const ADMIN_EMAIL = 'eurobilitsberi@gmail.com';
+const ADMIN_EMAIL = 'admin@smart-home.ru';
 
 app.use(express.urlencoded({ extended: true }));
 app.use(express.json());
