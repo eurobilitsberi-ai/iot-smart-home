@@ -149,9 +149,9 @@ async function initDb() {
     if (plansCount[0].c === 0) {
       await pool.query(`
         INSERT INTO plans (name, price, description) VALUES
-        ('Базовый', 0.00, '5 устройств'),
-        ('Комфорт', 499.00, '20 устройств, сценарии'),
-        ('Премиум', 999.00, 'Неограниченно, приоритетная поддержка')
+        ('Старт', 0.00, 'До 5 устройств, базовые функции'),
+        ('Комфорт', 390.00, 'До 20 устройств, сценарии автоматизации'),
+        ('Коттедж Pro', 890.00, 'Безлимитно, семейный доступ, поддержка 24/7')
       `);
     }
 
@@ -159,9 +159,12 @@ async function initDb() {
     if (productsCount[0].c === 0) {
       await pool.query(`
         INSERT INTO products (name, price, description, stock) VALUES
-        ('Умный кондиционер', 29999.00, 'Управление со смартфона', 10),
-        ('Умная лампа', 1999.00, 'Цвет и яркость', 50),
-        ('Датчик температуры', 1499.00, 'Точность ±0.5°C', 30)
+        ('Умная LED-лампа SmartBulb E27', 1490.00, 'Плавная регулировка яркости и цветовой температуры', 50),
+        ('ИК-контроллер кондиционера AirHub', 2890.00, 'Превращает обычный кондиционер в умный', 25),
+        ('Датчик движения MotionSense Pro', 2190.00, 'Фиксирует движение до 7 метров', 30),
+        ('Умная Wi-Fi розетка PowerPlug', 1290.00, 'Дистанционное включение до 16 А', 40),
+        ('Датчик открытия дверей и окон', 1190.00, 'Контроль дверей и окон', 35),
+        ('Умная RGBW LED-лента (5 м)', 3490.00, '16 миллионов оттенков, IP65', 15)
       `);
     }
 
@@ -171,6 +174,53 @@ async function initDb() {
   }
 }
 initDb();
+
+// ---------- Лимиты тарифов ----------
+const PLAN_LIMITS = {
+  'Старт': 5,
+  'Комфорт': 20,
+  'Коттедж Pro': 99999,
+};
+
+function getDeviceLimit(planName) {
+  return PLAN_LIMITS[planName] || 5;
+}
+
+async function getUserActiveSubscription(userId) {
+  const [rows] = await pool.query(`
+    SELECT s.id, s.plan_id, s.started_at, s.expires_at, s.status,
+           p.name AS plan_name, p.price AS plan_price, p.description AS plan_description
+    FROM subscriptions s
+    JOIN plans p ON p.id = s.plan_id
+    WHERE s.user_id = ? AND s.status = 'active'
+      AND (s.expires_at IS NULL OR s.expires_at > NOW())
+    ORDER BY s.id DESC
+    LIMIT 1
+  `, [userId]);
+  return rows[0] || null;
+}
+
+// ---------- Автопродление раз в минуту ----------
+setInterval(async () => {
+  try {
+    const [expired] = await pool.query(`
+      SELECT s.id, s.user_id, s.plan_id
+      FROM subscriptions s
+      WHERE s.status = 'active' AND s.expires_at IS NOT NULL AND s.expires_at <= NOW()
+    `);
+
+    for (const sub of expired) {
+      await pool.query(
+        'UPDATE subscriptions SET started_at = NOW(), expires_at = DATE_ADD(NOW(), INTERVAL 1 MONTH) WHERE id = ?',
+        [sub.id]
+      );
+      await logAction(sub.user_id, 'subscription_renewed', `sub=${sub.id}`, null);
+      console.log(`🔄 Подписка #${sub.id} продлена на месяц`);
+    }
+  } catch (err) {
+    console.error('Ошибка автопродления:', err.message);
+  }
+}, 60 * 1000);
 
 async function logAction(userId, action, details, req) {
   try {
@@ -392,6 +442,10 @@ app.get('/dashboard', requireAuth, (req, res) => {
   res.sendFile(path.join(__dirname, 'public', 'dashboard.html'));
 });
 
+app.get('/cart', (req, res) => {
+  res.sendFile(path.join(__dirname, 'public', 'cart.html'));
+});
+
 app.get('/admin', requireAuth, async (req, res) => {
   try {
     const [rows] = await pool.query('SELECT email, role FROM users WHERE id = ?', [req.session.userId]);
@@ -512,19 +566,65 @@ app.get('/api/plans', async (req, res) => {
   res.json(rows);
 });
 
+app.get('/api/my-subscription', requireAuth, async (req, res) => {
+  try {
+    const sub = await getUserActiveSubscription(req.session.userId);
+    res.json({
+      subscription: sub ? {
+        id: sub.id,
+        planId: sub.plan_id,
+        planName: sub.plan_name,
+        planPrice: sub.plan_price,
+        planDescription: sub.plan_description,
+        startedAt: sub.started_at,
+        expiresAt: sub.expires_at,
+      } : null
+    });
+  } catch (err) {
+    res.status(500).json({ error: 'Ошибка загрузки подписки' });
+  }
+});
+
 app.post('/api/subscribe/:planId', requireAuth, async (req, res) => {
   const planId = Number(req.params.planId);
+  if (!Number.isInteger(planId)) return res.status(400).json({ error: 'Неверный ID тарифа' });
+
   try {
-    const [plan] = await pool.query('SELECT * FROM plans WHERE id = ?', [planId]);
-    if (plan.length === 0) return res.status(404).json({ error: 'Тариф не найден' });
+    const [planRows] = await pool.query('SELECT * FROM plans WHERE id = ?', [planId]);
+    if (planRows.length === 0) return res.status(404).json({ error: 'Тариф не найден' });
+
+    const plan = planRows[0];
+
+    const active = await getUserActiveSubscription(req.session.userId);
+    if (active) {
+      return res.status(400).json({
+        error: `У вас уже активна подписка «${active.plan_name}» до ${new Date(active.expires_at).toLocaleDateString('ru-RU')}. Дождитесь окончания или отмените её.`
+      });
+    }
+
     await pool.query(
-      'INSERT INTO subscriptions (user_id, plan_id, expires_at) VALUES (?, ?, DATE_ADD(NOW(), INTERVAL 30 DAY))',
-      [req.session.userId, planId]
+      'INSERT INTO subscriptions (user_id, plan_id, expires_at, status) VALUES (?, ?, DATE_ADD(NOW(), INTERVAL 1 MONTH), ?)',
+      [req.session.userId, planId, 'active']
     );
-    await logAction(req.session.userId, 'subscribe', `plan=${planId}`, req);
+    await logAction(req.session.userId, 'subscribe', `plan=${plan.name}`, req);
+
+    res.json({ ok: true, planName: plan.name });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: 'Ошибка подписки' });
+  }
+});
+
+app.post('/api/subscriptions/cancel', requireAuth, async (req, res) => {
+  try {
+    const active = await getUserActiveSubscription(req.session.userId);
+    if (!active) return res.status(400).json({ error: 'Нет активной подписки' });
+
+    await pool.query('UPDATE subscriptions SET status = ? WHERE id = ?', ['cancelled', active.id]);
+    await logAction(req.session.userId, 'cancel_subscription', `sub=${active.id}`, req);
     res.json({ ok: true });
   } catch (err) {
-    res.status(500).json({ error: 'Ошибка подписки' });
+    res.status(500).json({ error: 'Ошибка отмены' });
   }
 });
 
@@ -606,7 +706,22 @@ app.get('/api/my-devices', requireAuth, async (req, res) => {
       'SELECT id, name, type, status FROM devices WHERE user_id = ? ORDER BY id DESC',
       [req.session.userId]
     );
-    res.json({ userName: req.session.userName, devices });
+    const sub = await getUserActiveSubscription(req.session.userId);
+    const limit = getDeviceLimit(sub ? sub.plan_name : 'Старт');
+
+    res.json({
+      userName: req.session.userName,
+      devices,
+      subscription: sub ? {
+        planName: sub.plan_name,
+        planPrice: sub.plan_price,
+        planDescription: sub.plan_description,
+        expiresAt: sub.expires_at,
+        planId: sub.plan_id,
+      } : null,
+      deviceLimit: limit,
+      deviceCount: devices.length,
+    });
   } catch (err) {
     res.status(500).json({ error: 'Ошибка загрузки устройств' });
   }
@@ -616,6 +731,19 @@ app.post('/api/my-devices', requireAuth, async (req, res) => {
   const { name, type } = req.body;
   if (!name) return res.status(400).json({ error: 'Укажите название' });
   try {
+    const sub = await getUserActiveSubscription(req.session.userId);
+    const limit = getDeviceLimit(sub ? sub.plan_name : 'Старт');
+
+    const [[{ c }]] = await pool.query(
+      'SELECT COUNT(*) AS c FROM devices WHERE user_id = ?',
+      [req.session.userId]
+    );
+    if (c >= limit) {
+      return res.status(403).json({
+        error: `Достигнут лимит устройств (${limit}) на тарифе «${sub ? sub.plan_name : 'Старт'}». Оформите подписку повыше в разделе «Тарифы».`
+      });
+    }
+
     const [result] = await pool.query(
       'INSERT INTO devices (name, type, status, user_id) VALUES (?, ?, ?, ?)',
       [name, type || 'device', 'off', req.session.userId]
