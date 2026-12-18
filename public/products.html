@@ -3,62 +3,53 @@
 
 <head>
   <meta charset="UTF-8">
-  <title>Продукция — Мой умный дом</title>
+  <title>Продукция — Умный дом</title>
   <link rel="stylesheet" href="/style.css">
 </head>
 
 <body>
-  <header class="navbar">
-    <div class="nav-container">
-      <a href="/" class="logo">🏠 Умный Дом</a>
-      <nav class="nav-links">
-        <a href="/">Главная</a>
-        <a href="/products.html" class="active">Продукция</a>
-        <a href="/pricing.html">Тарифы</a>
-        <a href="/about.html">О нас</a>
-        <a href="/login.html" class="btn btn-outline">Вход</a>
-        <a href="/dashboard" class="btn">Кабинет</a>
-      </nav>
-    </div>
+  <header>
+    <h1>Умный дом</h1>
+    <nav>
+      <a href="/dashboard">Кабинет</a>
+      <a href="/pricing.html">Тарифы</a>
+      <a href="/products.html">Продукция</a>
+      <a href="/admin">Админка</a>
+      <a href="/logout">Выйти</a>
+    </nav>
   </header>
-
-  <main class="container">
-    <h1>Совместимое оборудование</h1>
-    <p>Все устройства автоматически синхронизируются с вашим личным кабинетом.</p>
-
-    <div class="grid">
-      <div class="card">
-        <h3>💡 Умная LED-лампа</h3>
-        <p>Регулировка яркости и удалённое включение по расписанию или из личного кабинета.</p>
-        <p class="price">1 490 ₽</p>
-        <a href="/register.html" class="btn">Добавить в систему</a>
-      </div>
-
-      <div class="card">
-        <h3>❄️ Умный климат-контроль</h3>
-        <p>Управление кондиционером и обогревателями для поддержания комфортной температуры.</p>
-        <p class="price">8 900 ₽</p>
-        <a href="/register.html" class="btn">Добавить в систему</a>
-      </div>
-
-      <div class="card">
-        <h3>📡 Датчик движения и открытия</h3>
-        <p>Мгновенный контроль безопасности в комнатах и прихожей 24/7.</p>
-        <p class="price">2 190 ₽</p>
-        <a href="/register.html" class="btn">Добавить в систему</a>
-      </div>
-
-      <div class="card">
-        <h3>🔌 Умная Wi-Fi розетка</h3>
-        <p>Позволяет сделать умным любой обычный электроприбор: торшер, чайник или обогреватель.</p>
-        <p class="price">1 290 ₽</p>
-        <a href="/register.html" class="btn">Добавить в систему</a>
-      </div>
-    </div>
+  <main>
+    <h2>Наша продукция</h2>
+    <div class="grid" id="products"></div>
   </main>
 
-  <footer>© 2026 Платформа «Мой умный дом»</footer>
-  <script src="/nav.js"></script>
+  <script>
+    async function loadProducts() {
+      const res = await fetch('/api/products');
+      const products = await res.json();
+      document.getElementById('products').innerHTML = products.map(p => `
+        <div class="card">
+          <h3>${p.name}</h3>
+          <p class="muted">${p.description || ''}</p>
+          <p class="price">${p.price} ₽</p>
+          <p class="muted">В наличии: ${p.stock}</p>
+          <button onclick="buy(${p.id})">Купить</button>
+        </div>
+      `).join('');
+    }
+
+    async function buy(id) {
+      const res = await fetch('/api/orders', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ items: [{ product_id: id, quantity: 1 }] })
+      });
+      const data = await res.json();
+      alert(data.ok ? `Заказ №${data.orderId} оформлен на ${data.total} ₽` : data.error);
+    }
+
+    loadProducts();
+  </script>
 </body>
 
 </html>

@@ -3,174 +3,101 @@
 
 <head>
   <meta charset="UTF-8">
-  <title>Админ-панель — Управление пользователями</title>
+  <title>Админка — Умный дом</title>
   <link rel="stylesheet" href="/style.css">
-  <style>
-    table {
-      width: 100%;
-      border-collapse: collapse;
-      background: #fff;
-      margin-top: 20px;
-      border-radius: 10px;
-      overflow: hidden;
-      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.04);
-    }
-
-    th,
-    td {
-      padding: 14px 16px;
-      text-align: left;
-      border-bottom: 1px solid #e2e8f0;
-    }
-
-    th {
-      background: #f8fafc;
-      font-weight: 600;
-      color: #334155;
-    }
-
-    .role-admin {
-      background: #fee2e2;
-      color: #b91c1c;
-      padding: 3px 8px;
-      border-radius: 6px;
-      font-weight: 600;
-      font-size: 0.85rem;
-    }
-
-    .role-user {
-      background: #e0f2fe;
-      color: #0369a1;
-      padding: 3px 8px;
-      border-radius: 6px;
-      font-size: 0.85rem;
-    }
-
-    .btn-sm {
-      padding: 6px 12px;
-      font-size: 0.85rem;
-      border: none;
-      border-radius: 6px;
-      cursor: pointer;
-      font-weight: 600;
-      margin-right: 6px;
-    }
-
-    .btn-warn {
-      background: #f59e0b;
-      color: #fff;
-    }
-
-    .btn-danger {
-      background: #dc2626;
-      color: #fff;
-    }
-  </style>
 </head>
 
 <body>
-  <header class="navbar">
-    <div class="nav-container">
-      <a href="/" class="logo">🏠 Умный Дом</a>
-      <nav class="nav-links">
-        <a href="/">Главная</a>
-        <a href="/dashboard">Кабинет</a>
-        <a href="/pricing.html">Тарифы</a>
-        <a href="/products.html">Продукция</a>
-        <a href="/logout">Выйти</a>
-      </nav>
-    </div>
+  <header>
+    <h1>Умный дом — админка</h1>
+    <nav>
+      <a href="/dashboard">Кабинет</a>
+      <a href="/pricing.html">Тарифы</a>
+      <a href="/products.html">Продукция</a>
+      <a href="/admin">Админка</a>
+      <a href="/logout">Выйти</a>
+    </nav>
   </header>
+  <main>
+    <h2>Статистика</h2>
+    <div class="grid" id="stats"></div>
 
-  <main class="container">
-    <h1>Управление аккаунтами (Админ-панель)</h1>
-    <p>Просмотр всех зарегистрированных пользователей, сброс паролей и удаление учётных записей.</p>
+    <div class="card">
+      <h3>Пользователи</h3>
+      <table id="users"></table>
+    </div>
 
-    <table>
-      <thead>
-        <tr>
-          <th>ID</th>
-          <th>Имя</th>
-          <th>Email</th>
-          <th>Роль</th>
-          <th>Устройств</th>
-          <th>Дата регистрации</th>
-          <th>Действия</th>
-        </tr>
-      </thead>
-      <tbody id="users-table">
-        <tr>
-          <td colspan="7">Загрузка...</td>
-        </tr>
-      </tbody>
-    </table>
+    <div class="card">
+      <h3>Заказы</h3>
+      <table id="orders"></table>
+    </div>
+
+    <div class="card">
+      <h3>Подписки</h3>
+      <table id="subs"></table>
+    </div>
+
+    <div class="card">
+      <h3>Логи</h3>
+      <table id="logs"></table>
+    </div>
   </main>
 
-  <script src="/nav.js"></script>
   <script>
-    async function loadUsers() {
-      const res = await fetch('/api/admin/users');
-      if (!res.ok) return window.location.href = '/dashboard';
-      const users = await res.json();
+    async function loadAdmin() {
+      const [stats, users, orders, subs, logs] = await Promise.all([
+        fetch('/api/admin/stats').then(r => r.json()),
+        fetch('/api/admin/users').then(r => r.json()),
+        fetch('/api/admin/orders').then(r => r.json()),
+        fetch('/api/admin/subscriptions').then(r => r.json()),
+        fetch('/api/admin/logs').then(r => r.json())
+      ]);
 
-      const tbody = document.getElementById('users-table');
-      tbody.innerHTML = '';
+      document.getElementById('stats').innerHTML = `
+        <div class="card"><h3>${stats.users}</h3><p class="muted">Пользователей</p></div>
+        <div class="card"><h3>${stats.devices}</h3><p class="muted">Устройств</p></div>
+        <div class="card"><h3>${stats.orders}</h3><p class="muted">Заказов</p></div>
+        <div class="card"><h3>${stats.subscriptions}</h3><p class="muted">Подписок</p></div>
+      `;
 
-      users.forEach(u => {
-        const dateStr = u.created_at
-          ? new Date(u.created_at).toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' })
-          : '—';
-        const roleBadge = u.role === 'admin'
-          ? '<span class="role-admin">Админ</span>'
-          : '<span class="role-user">Пользователь</span>';
+      document.getElementById('users').innerHTML = `
+        <tr><th>ID</th><th>Имя</th><th>Email</th><th>Роль</th><th>Дата</th><th>Устройств</th></tr>
+        ${users.map(u => `<tr>
+          <td>${u.id}</td><td>${u.name}</td><td>${u.email}</td>
+          <td><span class="badge ${u.role === 'admin' ? 'badge-admin' : 'badge-user'}">${u.role}</span></td>
+          <td>${new Date(u.created_at).toLocaleDateString()}</td><td>${u.device_count}</td>
+        </tr>`).join('')}
+      `;
 
-        const tr = document.createElement('tr');
-        tr.innerHTML = `
-          <td>#${u.id}</td>
-          <td><strong>${u.name}</strong></td>
-          <td>${u.email}</td>
-          <td>${roleBadge}</td>
-          <td>${u.device_count} шт.</td>
-          <td>${dateStr}</td>
-          <td>
-            <button class="btn-sm btn-warn" onclick="resetPassword(${u.id}, '${u.email}')">Сбросить пароль</button>
-            ${u.role !== 'admin' ? `<button class="btn-sm btn-danger" onclick="deleteUser(${u.id}, '${u.email}')">Удалить</button>` : ''}
-          </td>
-        `;
-        tbody.appendChild(tr);
-      });
+      document.getElementById('orders').innerHTML = `
+        <tr><th>ID</th><th>Пользователь</th><th>Сумма</th><th>Статус</th><th>Дата</th></tr>
+        ${orders.map(o => `<tr>
+          <td>${o.id}</td><td>${o.user_name} (${o.user_email})</td>
+          <td>${o.total} ₽</td><td>${o.status}</td>
+          <td>${new Date(o.created_at).toLocaleDateString()}</td>
+        </tr>`).join('')}
+      `;
+
+      document.getElementById('subs').innerHTML = `
+        <tr><th>ID</th><th>Пользователь</th><th>Тариф</th><th>Цена</th><th>Статус</th><th>До</th></tr>
+        ${subs.map(s => `<tr>
+          <td>${s.id}</td><td>${s.user_name} (${s.user_email})</td>
+          <td>${s.plan_name}</td><td>${s.price} ₽</td><td>${s.status}</td>
+          <td>${s.expires_at ? new Date(s.expires_at).toLocaleDateString() : '—'}</td>
+        </tr>`).join('')}
+      `;
+
+      document.getElementById('logs').innerHTML = `
+        <tr><th>ID</th><th>Пользователь</th><th>Действие</th><th>Детали</th><th>IP</th><th>Дата</th></tr>
+        ${logs.map(l => `<tr>
+          <td>${l.id}</td><td>${l.user_name || '—'} (${l.user_email || ''})</td>
+          <td>${l.action}</td><td>${l.details || ''}</td><td>${l.ip || ''}</td>
+          <td>${new Date(l.created_at).toLocaleString()}</td>
+        </tr>`).join('')}
+      `;
     }
 
-    async function resetPassword(id, email) {
-      const newPassword = prompt(`Введите новый пароль для пользователя ${email} (минимум 4 символа):`);
-      if (!newPassword) return;
-
-      const res = await fetch(`/api/admin/users/${id}/reset-password`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ newPassword })
-      });
-      const data = await res.json();
-      if (res.ok) {
-        alert(`Пароль для ${email} успешно сброшен и обновлён в базе!`);
-      } else {
-        alert(data.error || 'Ошибка сброса пароля');
-      }
-    }
-
-    async function deleteUser(id, email) {
-      if (!confirm(`Вы уверены, что хотите полностью удалить аккаунт ${email} и все его устройства?`)) return;
-
-      const res = await fetch(`/api/admin/users/${id}`, { method: 'DELETE' });
-      const data = await res.json();
-      if (res.ok) {
-        loadUsers();
-      } else {
-        alert(data.error || 'Ошибка удаления');
-      }
-    }
-
-    loadUsers();
+    loadAdmin();
   </script>
 </body>
 

@@ -3,58 +3,48 @@
 
 <head>
   <meta charset="UTF-8">
-  <title>Тарифы — Мой умный дом</title>
+  <title>Тарифы — Умный дом</title>
   <link rel="stylesheet" href="/style.css">
 </head>
 
 <body>
-  <header class="navbar">
-    <div class="nav-container">
-      <a href="/" class="logo">🏠 Умный Дом</a>
-      <nav class="nav-links">
-        <a href="/">Главная</a>
-        <a href="/products.html">Продукция</a>
-        <a href="/pricing.html" class="active">Тарифы</a>
-        <a href="/about.html">О нас</a>
-        <a href="/login.html" class="btn btn-outline">Вход</a>
-        <a href="/dashboard" class="btn">Кабинет</a>
-      </nav>
-    </div>
+  <header>
+    <h1>Умный дом</h1>
+    <nav>
+      <a href="/dashboard">Кабинет</a>
+      <a href="/pricing.html">Тарифы</a>
+      <a href="/products.html">Продукция</a>
+      <a href="/admin">Админка</a>
+      <a href="/logout">Выйти</a>
+    </nav>
   </header>
-
-  <main class="container">
-    <h1>Тарифные планы</h1>
-    <p>Начните бесплатно и расширяйте возможности по мере подключения новых устройств.</p>
-
-    <div class="grid">
-      <div class="card">
-        <h3>Старт</h3>
-        <p class="price">0 ₽ / мес</p>
-        <p>• До 5 устройств в кабинете<br>• Базовое управление Вкл/Выкл<br>• 3 демо-устройства при регистрации</p>
-        <br>
-        <a href="/register.html" class="btn btn-outline">Выбрать Старт</a>
-      </div>
-
-      <div class="card" style="border-color: #0284c7; border-width: 2px;">
-        <h3>Комфорт</h3>
-        <p class="price">390 ₽ / мес</p>
-        <p>• До 30 устройств<br>• Сценарии автоматизации<br>• Мониторинг датчиков температуры</p>
-        <br>
-        <a href="/register.html" class="btn">Попробовать Комфорт</a>
-      </div>
-
-      <div class="card">
-        <h3>Коттедж Pro</h3>
-        <p class="price">890 ₽ / мес</p>
-        <p>• Неограниченное число устройств<br>• Доступ для всей семьи<br>• Приоритетная поддержка 24/7</p>
-        <br>
-        <a href="/register.html" class="btn btn-outline">Выбрать Pro</a>
-      </div>
-    </div>
+  <main>
+    <h2>Тарифы</h2>
+    <div class="grid" id="plans"></div>
   </main>
 
-  <footer>© 2026 Платформа «Мой умный дом»</footer>
-  <script src="/nav.js"></script>
+  <script>
+    async function loadPlans() {
+      const res = await fetch('/api/plans');
+      const plans = await res.json();
+      document.getElementById('plans').innerHTML = plans.map(p => `
+        <div class="card">
+          <h3>${p.name}</h3>
+          <p class="muted">${p.description || ''}</p>
+          <p class="price">${p.price} ₽/мес</p>
+          <button onclick="subscribe(${p.id})">Подписаться</button>
+        </div>
+      `).join('');
+    }
+
+    async function subscribe(id) {
+      const res = await fetch(`/api/subscribe/${id}`, { method: 'POST' });
+      const data = await res.json();
+      alert(data.ok ? 'Подписка оформлена!' : data.error);
+    }
+
+    loadPlans();
+  </script>
 </body>
 
 </html>

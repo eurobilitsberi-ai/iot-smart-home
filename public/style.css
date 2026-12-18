@@ -1,174 +1,141 @@
 * {
-  box-sizing: border-box;
   margin: 0;
   padding: 0;
+  box-sizing: border-box;
 }
 
 body {
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-  background-color: #f4f7f9;
+  font-family: 'Segoe UI', Roboto, system-ui, sans-serif;
+  background: #f5f7fb;
   color: #1e293b;
   line-height: 1.6;
 }
 
-header.navbar {
-  background: #ffffff;
-  border-bottom: 1px solid #e2e8f0;
-  padding: 16px 24px;
-  position: sticky;
-  top: 0;
-  z-index: 100;
-}
-
-.nav-container {
-  max-width: 1000px;
-  margin: 0 auto;
+header {
+  background: #0d9488;
+  color: #fff;
+  padding: 1rem 2rem;
   display: flex;
   justify-content: space-between;
   align-items: center;
-  flex-wrap: wrap;
-  gap: 12px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
 }
 
-.logo {
-  font-size: 1.25rem;
-  font-weight: 700;
-  color: #0284c7;
+header h1 {
+  font-size: 1.4rem;
+}
+
+header nav a {
+  color: #fff;
+  margin-left: 1.5rem;
   text-decoration: none;
-}
-
-.nav-links {
-  display: flex;
-  gap: 20px;
-  align-items: center;
-  flex-wrap: wrap;
-}
-
-.nav-links a {
-  text-decoration: none;
-  color: #475569;
   font-weight: 500;
-  transition: color 0.2s;
 }
 
-.nav-links a:hover,
-.nav-links a.active {
-  color: #0284c7;
+header nav a:hover {
+  text-decoration: underline;
 }
 
-.btn {
-  display: inline-block;
-  padding: 10px 20px;
-  background: #0284c7;
-  color: #ffffff !important;
-  border: none;
-  border-radius: 8px;
-  font-weight: 600;
-  text-decoration: none;
-  cursor: pointer;
-  transition: background 0.2s;
+main {
+  max-width: 1100px;
+  margin: 2rem auto;
+  padding: 0 1rem;
 }
 
-.btn:hover {
-  background: #0369a1;
-}
-
-.btn-outline {
-  background: transparent;
-  color: #0284c7 !important;
-  border: 1px solid #0284c7;
-}
-
-.btn-outline:hover {
-  background: #e0f2fe;
-}
-
-.container {
-  max-width: 1000px;
-  margin: 40px auto;
-  padding: 0 20px;
-}
-
-.hero {
-  background: linear-gradient(135deg, #0284c7, #0f172a);
-  color: white;
-  padding: 60px 40px;
+.card {
+  background: #fff;
   border-radius: 16px;
-  text-align: center;
-  margin-bottom: 40px;
-}
-
-.hero h1 {
-  font-size: 2.4rem;
-  margin-bottom: 16px;
-}
-
-.hero p {
-  font-size: 1.1rem;
-  max-width: 650px;
-  margin: 0 auto 28px;
-  color: #e2e8f0;
+  padding: 1.5rem;
+  margin-bottom: 1.5rem;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05);
 }
 
 .grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
-  gap: 24px;
-  margin-top: 24px;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 1.5rem;
 }
 
-.card {
-  background: #ffffff;
-  padding: 24px;
-  border-radius: 12px;
-  border: 1px solid #e2e8f0;
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.03);
+button,
+.btn {
+  background: #0d9488;
+  color: #fff;
+  border: none;
+  padding: 0.7rem 1.5rem;
+  border-radius: 8px;
+  cursor: pointer;
+  text-decoration: none;
+  display: inline-block;
+  font-weight: 500;
 }
 
-.card h3 {
-  margin-bottom: 10px;
-  color: #0f172a;
+button:hover,
+.btn:hover {
+  background: #0b7a6f;
+}
+
+input,
+select {
+  width: 100%;
+  padding: 0.7rem;
+  margin: 0.5rem 0;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  margin-top: 1rem;
+}
+
+th,
+td {
+  padding: 0.7rem;
+  border-bottom: 1px solid #e2e8f0;
+  text-align: left;
+}
+
+th {
+  background: #f0fdfa;
+  color: #0d4a44;
+}
+
+.badge {
+  display: inline-block;
+  padding: 0.2rem 0.6rem;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.badge-admin {
+  background: #fef3c7;
+  color: #92400e;
+}
+
+.badge-user {
+  background: #e0f2fe;
+  color: #075985;
+}
+
+.badge-on {
+  background: #dcfce7;
+  color: #166534;
+}
+
+.badge-off {
+  background: #fee2e2;
+  color: #991b1b;
 }
 
 .price {
-  font-size: 1.8rem;
-  font-weight: 700;
-  color: #0284c7;
-  margin: 12px 0;
-}
-
-.auth-box {
-  max-width: 420px;
-  margin: 60px auto;
-  background: #ffffff;
-  padding: 32px;
-  border-radius: 12px;
-  border: 1px solid #e2e8f0;
-}
-
-.auth-box h1 {
-  margin-bottom: 20px;
   font-size: 1.6rem;
+  font-weight: 700;
+  color: #0d9488;
 }
 
-.form-group {
-  margin-bottom: 16px;
-}
-
-.form-group input,
-.form-group select {
-  width: 100%;
-  padding: 12px;
-  border: 1px solid #cbd5e1;
-  border-radius: 8px;
-  font-size: 1rem;
-}
-
-footer {
-  text-align: center;
-  padding: 30px 20px;
+.muted {
   color: #64748b;
   font-size: 0.9rem;
-  border-top: 1px solid #e2e8f0;
-  margin-top: 60px;
 }
