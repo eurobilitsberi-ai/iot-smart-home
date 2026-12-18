@@ -8,10 +8,15 @@ const path = require('path');
 const app = express();
 const port = process.env.PORT || 3000;
 
+// Укажи здесь свою главную почту администратора
+const ADMIN_EMAIL = 'eurobilitsberi@gmail.com';
+
+// Middleware
 app.use(express.urlencoded({ extended: true }));
 app.use(express.json());
 app.use(express.static('public'));
 
+// Сессии
 app.use(session({
   secret: process.env.SESSION_SECRET || 'iot-smart-home-secret-2026',
   resave: false,
@@ -19,6 +24,7 @@ app.use(session({
   cookie: { maxAge: 24 * 60 * 60 * 1000 }
 }));
 
+// Подключение к MySQL
 const pool = mysql.createPool({
   host: process.env.MYSQLHOST || process.env.DB_HOST || '127.0.0.1',
   port: Number(process.env.MYSQLPORT || process.env.DB_PORT || 3306),
@@ -28,6 +34,7 @@ const pool = mysql.createPool({
   allowPublicKeyRetrieval: true,
 });
 
+// Инициализация базы данных и миграции
 async function initDb() {
   try {
     await pool.query(`
@@ -41,21 +48,19 @@ async function initDb() {
       )
     `);
 
-    // Миграция: добавляем колонки, если таблица была создана ранее
+    // Добавляем колонки, если таблица была создана ранее
     const [createdCol] = await pool.query("SHOW COLUMNS FROM users LIKE 'created_at'");
     if (createdCol.length === 0) {
       await pool.query("ALTER TABLE users ADD COLUMN created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP");
     }
+
     const [roleCol] = await pool.query("SHOW COLUMNS FROM users LIKE 'role'");
     if (roleCol.length === 0) {
       await pool.query("ALTER TABLE users ADD COLUMN role VARCHAR(20) DEFAULT 'user'");
     }
 
-    // Делаем самого первого пользователя администратором, если админов ещё нет
-    const [admins] = await pool.query("SELECT id FROM users WHERE role = 'admin'");
-    if (admins.length === 0) {
-      await pool.query("UPDATE users SET role = 'admin' ORDER BY id ASC LIMIT 1");
-    }
+    // Гарантированно назначаем роль admin главному аккаунту
+    await pool.query("UPDATE users SET role = 'admin' WHERE email = ?", [ADMIN_EMAIL]);
 
     await pool.query(`
       CREATE TABLE IF NOT EXISTS devices (
@@ -67,7 +72,7 @@ async function initDb() {
         FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
       )
     `);
-    console.log('✅ Таблицы и роли готовы');
+    console.log('✅ Таблицы и права администратора готовы');
   } catch (err) {
     console.error('❌ Ошибка при инициализации БД:', err.message);
   }
@@ -82,23 +87,41 @@ function requireAuth(req, res, next) {
   next();
 }
 
-// Middleware: проверка прав администратора
-function requireAdmin(req, res, next) {
-  if (!req.session.userId) return res.status(401).json({ error: 'Не авторизован' });
-  if (req.session.userRole !== 'admin') return res.status(403).json({ error: 'Доступ только для администратора' });
-  next();
+// Middleware: проверка прав администратора (с проверкой актуальной роли в БД)
+async function requireAdmin(req, res, next) {
+  if (!req.session.userId) {
+    return res.status(401).json({ error: 'Не авторизован' });
+  }
+  try {
+    const [rows] = await pool.query('SELECT role FROM users WHERE id = ?', [req.session.userId]);
+    if (rows.length === 0 || rows[0].role !== 'admin') {
+      return res.status(403).json({ error: 'Доступ только для администратора' });
+    }
+    req.session.userRole = 'admin';
+    next();
+  } catch (err) {
+    res.status(500).json({ error: 'Ошибка проверки прав' });
+  }
 }
 
-// Текущий пользователь для навигации
-app.get('/api/me', (req, res) => {
-  if (req.session.userId) {
+// Текущий пользователь для динамической навигации
+app.get('/api/me', async (req, res) => {
+  if (!req.session.userId) {
+    return res.json({ authenticated: false });
+  }
+  try {
+    const [rows] = await pool.query('SELECT name, role FROM users WHERE id = ?', [req.session.userId]);
+    if (rows.length === 0) {
+      return res.json({ authenticated: false });
+    }
+    req.session.userRole = rows[0].role;
     res.json({
       authenticated: true,
       userId: req.session.userId,
-      userName: req.session.userName,
-      role: req.session.userRole || 'user'
+      userName: rows[0].name,
+      role: rows[0].role || 'user'
     });
-  } else {
+  } catch (err) {
     res.json({ authenticated: false });
   }
 });
@@ -125,15 +148,13 @@ app.get('/devices/:id', async (req, res) => {
   }
 });
 
-// Регистрация
+// Регистрация + 3 стартовых устройства
 app.post('/register', async (req, res) => {
   const { name, email, password } = req.body;
   try {
-    // Проверяем, есть ли уже пользователи: самый первый получает роль admin
-    const [countRows] = await pool.query('SELECT COUNT(*) AS cnt FROM users');
-    const role = countRows[0].cnt === 0 ? 'admin' : 'user';
-
+    const role = email.toLowerCase() === ADMIN_EMAIL.toLowerCase() ? 'admin' : 'user';
     const hashedPassword = await bcrypt.hash(password, 10);
+
     const [result] = await pool.query(
       'INSERT INTO users (name, email, password, role) VALUES (?, ?, ?, ?)',
       [name, email, hashedPassword, role]
@@ -158,7 +179,7 @@ app.post('/register', async (req, res) => {
   }
 });
 
-// Вход
+// Вход в систему
 app.post('/login', async (req, res) => {
   const { email, password } = req.body;
   try {
@@ -177,29 +198,51 @@ app.post('/login', async (req, res) => {
       return res.status(401).send(`<h1>Ошибка</h1><p>Неверная почта или пароль.</p><a href="/login.html">Назад</a>`);
     }
 
+    // Если у пользователя нет устройств (например, старый аккаунт), создадим стартовые
+    const [existingDevices] = await pool.query('SELECT id FROM devices WHERE user_id = ?', [user.id]);
+    if (existingDevices.length === 0) {
+      await pool.query(
+        'INSERT INTO devices (name, type, status, user_id) VALUES ?',
+        [[
+          ['Умная лампа (Гостиная)', 'light', 'off', user.id],
+          ['Кондиционер', 'climate', 'off', user.id],
+          ['Датчик движения', 'sensor', 'on', user.id]
+        ]]
+      );
+    }
+
     req.session.userId = user.id;
     req.session.userName = user.name;
     req.session.userRole = user.role || 'user';
     res.redirect('/dashboard');
   } catch (err) {
+    console.error(err);
     res.status(500).send('Ошибка сервера');
   }
 });
 
+// Выход
 app.get('/logout', (req, res) => {
   req.session.destroy(() => res.redirect('/'));
 });
 
+// Личный кабинет
 app.get('/dashboard', requireAuth, (req, res) => {
   res.sendFile(path.join(__dirname, 'public', 'dashboard.html'));
 });
 
-// Страница админ-панели (только для role === 'admin')
-app.get('/admin', requireAuth, (req, res) => {
-  if (req.session.userRole !== 'admin') {
-    return res.status(403).send('<h1>403 Доступ запрещён</h1><p>Эта страница доступна только администратору.</p><a href="/dashboard">В кабинет</a>');
+// Страница админ-панели (с прямой проверкой роли в БД)
+app.get('/admin', requireAuth, async (req, res) => {
+  try {
+    const [rows] = await pool.query('SELECT role FROM users WHERE id = ?', [req.session.userId]);
+    if (rows.length === 0 || rows[0].role !== 'admin') {
+      return res.status(403).send('<h1>403 Доступ запрещён</h1><p>Эта страница доступна только администратору.</p><a href="/dashboard">В кабинет</a>');
+    }
+    req.session.userRole = 'admin';
+    res.sendFile(path.join(__dirname, 'public', 'admin.html'));
+  } catch (err) {
+    res.status(500).send('Ошибка сервера');
   }
-  res.sendFile(path.join(__dirname, 'public', 'admin.html'));
 });
 
 // API Админа: список всех пользователей и количество их устройств
@@ -234,7 +277,7 @@ app.post('/api/admin/users/:id/reset-password', requireAdmin, async (req, res) =
   }
 });
 
-// API Админа: удалить аккаунт (и все его устройства)
+// API Админа: удалить аккаунт и все его устройства
 app.delete('/api/admin/users/:id', requireAdmin, async (req, res) => {
   const targetId = Number(req.params.id);
   if (targetId === req.session.userId) {
@@ -249,35 +292,4 @@ app.delete('/api/admin/users/:id', requireAdmin, async (req, res) => {
   }
 });
 
-// API личного кабинета: устройства
-app.get('/api/my-devices', requireAuth, async (req, res) => {
-  const [devices] = await pool.query(
-    'SELECT id, name, type, status FROM devices WHERE user_id = ? ORDER BY id DESC',
-    [req.session.userId]
-  );
-  res.json({ userName: req.session.userName, devices });
-});
-
-app.post('/api/my-devices', requireAuth, async (req, res) => {
-  const { name, type } = req.body;
-  if (!name) return res.status(400).json({ error: 'Укажите название' });
-  const [result] = await pool.query(
-    'INSERT INTO devices (name, type, status, user_id) VALUES (?, ?, ?, ?)',
-    [name, type || 'device', 'off', req.session.userId]
-  );
-  res.json({ id: result.insertId, name, type: type || 'device', status: 'off' });
-});
-
-app.post('/api/devices/:id/toggle', requireAuth, async (req, res) => {
-  const id = Number(req.params.id);
-  const [rows] = await pool.query('SELECT status FROM devices WHERE id = ? AND user_id = ?', [id, req.session.userId]);
-  if (rows.length === 0) return res.status(404).json({ error: 'Не найдено' });
-
-  const newStatus = rows[0].status === 'on' ? 'off' : 'on';
-  await pool.query('UPDATE devices SET status = ? WHERE id = ?', [newStatus, id]);
-  res.json({ id, status: newStatus });
-});
-
-app.listen(port, '0.0.0.0', () => {
-  console.log(`🚀 Сервер запущен на порту ${port}`);
-});
+// API личного кабинета: получить устройства пользователя
