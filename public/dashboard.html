@@ -122,6 +122,7 @@
       display: flex;
       align-items: center;
       gap: 14px;
+      flex-wrap: wrap;
     }
 
     .plan-card .plan-emoji {
@@ -161,6 +162,10 @@
       font-weight: 600;
       font-size: 0.85rem;
     }
+
+    .cancel-btn:hover {
+      background: #dc2626;
+    }
   </style>
 </head>
 
@@ -197,7 +202,7 @@
     <!-- Блок тарифа -->
     <div id="plan-box" class="plan-card" style="margin-bottom: 28px; display: none;">
       <span class="plan-emoji">💎</span>
-      <div style="flex: 1;">
+      <div style="flex: 1; min-width: 240px;">
         <div class="plan-name" id="plan-name">—</div>
         <div class="plan-exp" id="plan-expires">—</div>
         <ul class="feature-list" id="plan-features"></ul>
@@ -249,18 +254,24 @@
     function updateLimitUI() {
       const btn = document.getElementById('add-device-btn');
       const msg = document.getElementById('limit-msg');
+      if (!btn) return;
+
       if (currentCount >= currentLimit) {
         btn.disabled = true;
         btn.style.opacity = '0.5';
         btn.style.cursor = 'not-allowed';
-        msg.style.color = '#ef4444';
-        msg.textContent = `Достигнут лимит устройств (${currentLimit}). Оформите тариф повыше в разделе «Тарифы».`;
+        if (msg) {
+          msg.style.color = '#ef4444';
+          msg.textContent = `Достигнут лимит устройств (${currentLimit}). Оформите тариф повыше в разделе «Тарифы».`;
+        }
       } else {
         btn.disabled = false;
         btn.style.opacity = '1';
         btn.style.cursor = 'pointer';
-        msg.textContent = `Использовано ${currentCount} из ${currentLimit} устройств.`;
-        msg.style.color = 'var(--muted)';
+        if (msg) {
+          msg.style.color = 'var(--muted)';
+          msg.textContent = `Использовано ${currentCount} из ${currentLimit} устройств.`;
+        }
       }
     }
 
@@ -280,19 +291,19 @@
       const planFeaturesEl = document.getElementById('plan-features');
       const cancelBtn = document.getElementById('cancel-sub-btn');
 
+      planBox.style.display = 'flex';
       if (data.subscription) {
-        planBox.style.display = 'flex';
         planNameEl.textContent = `Тариф «${data.subscription.planName}»`;
         const exp = new Date(data.subscription.expiresAt);
         planExpEl.textContent = `Активен до ${exp.toLocaleDateString('ru-RU')} • автопродление ежемесячно`;
-        const features = planFeatures[data.subscription.planName] || [];
-        planFeaturesEl.innerHTML = features.map(f => `<li>${f}</li>`).join('');
+        planFeaturesEl.innerHTML = (planFeatures[data.subscription.planName] || [])
+          .map(f => `<li>${f}</li>`).join('');
         cancelBtn.style.display = 'inline-block';
       } else {
-        planBox.style.display = 'flex';
         planNameEl.textContent = 'Тариф «Старт» (бесплатно)';
         planExpEl.textContent = 'Оформите тариф для расширения возможностей';
-        planFeaturesEl.innerHTML = (planFeatures['Старт'] || []).map(f => `<li>${f}</li>`).join('');
+        planFeaturesEl.innerHTML = (planFeatures['Старт'] || [])
+          .map(f => `<li>${f}</li>`).join('');
         cancelBtn.style.display = 'none';
       }
 
@@ -309,4 +320,79 @@
           <div>
             <div class="dev-head">
               <span class="dev-badge">${typeLabels[dev.type] || dev.type}</span>
-              <span id="st-${dev
+              <span id="st-${dev.id}" class="status-pill ${isOn ? 'on' : 'off'}">
+                ● ${isOn ? 'Включено' : 'Выключено'}
+              </span>
+            </div>
+            <h3 style="margin-top: 14px; font-size: 1.15rem;">${dev.name}</h3>
+          </div>
+          <button id="btn-${dev.id}" class="${isOn ? 'btn-on' : 'btn-off'}" onclick="toggle(${dev.id})">
+            ${isOn ? 'Выключить' : 'Включить'}
+          </button>
+        `;
+        list.appendChild(div);
+      });
+
+      updateStats();
+      updateLimitUI();
+    }
+
+    async function toggle(id) {
+      const res = await fetch(`/api/devices/${id}/toggle`, { method: 'POST' });
+      const data = await res.json();
+      const isOn = data.status === 'on';
+
+      const card = document.getElementById(`card-${id}`);
+      card.classList.toggle('active-card', isOn);
+
+      const st = document.getElementById(`st-${id}`);
+      st.textContent = isOn ? '● Включено' : '● Выключено';
+      st.className = `status-pill ${isOn ? 'on' : 'off'}`;
+
+      const btn = document.getElementById(`btn-${id}`);
+      btn.textContent = isOn ? 'Выключить' : 'Включить';
+      btn.className = isOn ? 'btn-on' : 'btn-off';
+      updateStats();
+    }
+
+    document.getElementById('addForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const name = document.getElementById('devName').value;
+      const type = document.getElementById('devType').value;
+      const res = await fetch('/api/my-devices', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name, type })
+      });
+      if (!res.ok) {
+        const data = await res.json();
+        alert(data.error || 'Ошибка добавления устройства');
+        return;
+      }
+      document.getElementById('devName').value = '';
+      loadDevices();
+    });
+
+    // Отмена подписки
+    document.addEventListener('DOMContentLoaded', () => {
+      const cancelBtn = document.getElementById('cancel-sub-btn');
+      if (cancelBtn) {
+        cancelBtn.addEventListener('click', async () => {
+          if (!confirm('Отменить подписку? Доступ к тарифу сохранится до конца оплаченного периода.')) return;
+          const res = await fetch('/api/subscriptions/cancel', { method: 'POST' });
+          const data = await res.json();
+          if (res.ok) {
+            alert('Подписка отменена.');
+            loadDevices();
+          } else {
+            alert(data.error || 'Ошибка отмены');
+          }
+        });
+      }
+    });
+
+    loadDevices();
+  </script>
+</body>
+
+</html>
