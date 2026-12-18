@@ -91,6 +91,82 @@ async function initDb() {
       )
     `);
 
+    await pool.query(`
+      CREATE TABLE IF NOT EXISTS plans (
+        id INT AUTO_INCREMENT PRIMARY KEY,
+        name VARCHAR(100) NOT NULL,
+        price DECIMAL(10,2) NOT NULL,
+        description TEXT
+      )
+    `);
+
+    await pool.query(`
+      CREATE TABLE IF NOT EXISTS subscriptions (
+        id INT AUTO_INCREMENT PRIMARY KEY,
+        user_id INT NOT NULL,
+        plan_id INT NOT NULL,
+        started_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        expires_at DATETIME NULL,
+        status VARCHAR(20) DEFAULT 'active',
+        FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+        FOREIGN KEY (plan_id) REFERENCES plans(id)
+      )
+    `);
+
+    await pool.query(`
+      CREATE TABLE IF NOT EXISTS products (
+        id INT AUTO_INCREMENT PRIMARY KEY,
+        name VARCHAR(150) NOT NULL,
+        price DECIMAL(10,2) NOT NULL,
+        description TEXT,
+        image_url VARCHAR(255),
+        stock INT DEFAULT 0
+      )
+    `);
+
+    await pool.query(`
+      CREATE TABLE IF NOT EXISTS orders (
+        id INT AUTO_INCREMENT PRIMARY KEY,
+        user_id INT NOT NULL,
+        total DECIMAL(10,2) NOT NULL,
+        status VARCHAR(20) DEFAULT 'new',
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+      )
+    `);
+
+    await pool.query(`
+      CREATE TABLE IF NOT EXISTS order_items (
+        id INT AUTO_INCREMENT PRIMARY KEY,
+        order_id INT NOT NULL,
+        product_id INT NOT NULL,
+        quantity INT NOT NULL,
+        price DECIMAL(10,2) NOT NULL,
+        FOREIGN KEY (order_id) REFERENCES orders(id) ON DELETE CASCADE,
+        FOREIGN KEY (product_id) REFERENCES products(id)
+      )
+    `);
+
+    const [plansCount] = await pool.query('SELECT COUNT(*) AS c FROM plans');
+    if (plansCount[0].c === 0) {
+      await pool.query(`
+        INSERT INTO plans (name, price, description) VALUES
+        ('Базовый', 0.00, '5 устройств'),
+        ('Комфорт', 499.00, '20 устройств, сценарии'),
+        ('Премиум', 999.00, 'Неограниченно, приоритетная поддержка')
+      `);
+    }
+
+    const [productsCount] = await pool.query('SELECT COUNT(*) AS c FROM products');
+    if (productsCount[0].c === 0) {
+      await pool.query(`
+        INSERT INTO products (name, price, description, stock) VALUES
+        ('Умный кондиционер', 29999.00, 'Управление со смартфона', 10),
+        ('Умная лампа', 1999.00, 'Цвет и яркость', 50),
+        ('Датчик температуры', 1499.00, 'Точность ±0.5°C', 30)
+      `);
+    }
+
     console.log('✅ Таблицы и права администратора готовы');
   } catch (err) {
     console.error('❌ Ошибка при инициализации БД:', err.message);
@@ -315,6 +391,52 @@ app.get('/api/admin/logs', requireAdmin, async (req, res) => {
   }
 });
 
+app.get('/api/admin/stats', requireAdmin, async (req, res) => {
+  try {
+    const [[users]] = await pool.query('SELECT COUNT(*) AS c FROM users');
+    const [[devices]] = await pool.query('SELECT COUNT(*) AS c FROM devices');
+    const [[orders]] = await pool.query('SELECT COUNT(*) AS c FROM orders');
+    const [[subs]] = await pool.query('SELECT COUNT(*) AS c FROM subscriptions');
+    res.json({
+      users: users.c,
+      devices: devices.c,
+      orders: orders.c,
+      subscriptions: subs.c
+    });
+  } catch (err) {
+    res.status(500).json({ error: 'Ошибка статистики' });
+  }
+});
+
+app.get('/api/admin/orders', requireAdmin, async (req, res) => {
+  try {
+    const [rows] = await pool.query(`
+      SELECT o.id, o.total, o.status, o.created_at, u.name AS user_name, u.email AS user_email
+      FROM orders o JOIN users u ON u.id = o.user_id
+      ORDER BY o.id DESC
+    `);
+    res.json(rows);
+  } catch (err) {
+    res.status(500).json({ error: 'Ошибка загрузки заказов' });
+  }
+});
+
+app.get('/api/admin/subscriptions', requireAdmin, async (req, res) => {
+  try {
+    const [rows] = await pool.query(`
+      SELECT s.id, s.status, s.started_at, s.expires_at,
+             u.name AS user_name, u.email AS user_email, p.name AS plan_name, p.price
+      FROM subscriptions s
+      JOIN users u ON u.id = s.user_id
+      JOIN plans p ON p.id = s.plan_id
+      ORDER BY s.id DESC
+    `);
+    res.json(rows);
+  } catch (err) {
+    res.status(500).json({ error: 'Ошибка загрузки подписок' });
+  }
+});
+
 app.post('/api/admin/users/:id/reset-password', requireAdmin, async (req, res) => {
   const targetId = Number(req.params.id);
   const { newPassword } = req.body;
@@ -398,23 +520,124 @@ app.post('/reset-password/:token', async (req, res) => {
   }
 });
 
+app.get('/api/plans', async (req, res) => {
+  const [rows] = await pool.query('SELECT * FROM plans');
+  res.json(rows);
+});
+
+app.post('/api/subscribe/:planId', requireAuth, async (req, res) => {
+  const planId = Number(req.params.planId);
+  try {
+    const [plan] = await pool.query('SELECT * FROM plans WHERE id = ?', [planId]);
+    if (plan.length === 0) return res.status(404).json({ error: 'Тариф не найден' });
+    await pool.query(
+      'INSERT INTO subscriptions (user_id, plan_id, expires_at) VALUES (?, ?, DATE_ADD(NOW(), INTERVAL 30 DAY))',
+      [req.session.userId, planId]
+    );
+    await logAction(req.session.userId, 'subscribe', `plan=${planId}`, req);
+    res.json({ ok: true });
+  } catch (err) {
+    res.status(500).json({ error: 'Ошибка подписки' });
+  }
+});
+
+app.get('/api/my-subscriptions', requireAuth, async (req, res) => {
+  try {
+    const [rows] = await pool.query(`
+      SELECT s.id, p.name, p.price, s.started_at, s.expires_at, s.status
+      FROM subscriptions s JOIN plans p ON p.id = s.plan_id
+      WHERE s.user_id = ? ORDER BY s.id DESC
+    `, [req.session.userId]);
+    res.json(rows);
+  } catch (err) {
+    res.status(500).json({ error: 'Ошибка загрузки подписок' });
+  }
+});
+
+app.get('/api/products', async (req, res) => {
+  const [rows] = await pool.query('SELECT * FROM products');
+  res.json(rows);
+});
+
+app.post('/api/orders', requireAuth, async (req, res) => {
+  const { items } = req.body;
+  if (!Array.isArray(items) || items.length === 0) {
+    return res.status(400).json({ error: 'Корзина пуста' });
+  }
+  try {
+    let total = 0;
+    const details = [];
+    for (const item of items) {
+      const [prod] = await pool.query('SELECT id, price FROM products WHERE id = ?', [item.product_id]);
+      if (prod.length === 0) return res.status(400).json({ error: 'Товар не найден' });
+      const price = Number(prod[0].price);
+      total += price * item.quantity;
+      details.push({ product_id: item.product_id, quantity: item.quantity, price });
+    }
+    const [order] = await pool.query(
+      'INSERT INTO orders (user_id, total, status) VALUES (?, ?, ?)',
+      [req.session.userId, total, 'new']
+    );
+    const orderId = order.insertId;
+    for (const d of details) {
+      await pool.query(
+        'INSERT INTO order_items (order_id, product_id, quantity, price) VALUES (?, ?, ?, ?)',
+        [orderId, d.product_id, d.quantity, d.price]
+      );
+    }
+    await logAction(req.session.userId, 'create_order', `order=${orderId} total=${total}`, req);
+    res.json({ ok: true, orderId, total });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: 'Ошибка оформления заказа' });
+  }
+});
+
+app.get('/api/my-orders', requireAuth, async (req, res) => {
+  try {
+    const [orders] = await pool.query(
+      'SELECT id, total, status, created_at FROM orders WHERE user_id = ? ORDER BY id DESC',
+      [req.session.userId]
+    );
+    for (const o of orders) {
+      const [items] = await pool.query(`
+        SELECT oi.quantity, oi.price, p.name
+        FROM order_items oi JOIN products p ON p.id = oi.product_id
+        WHERE oi.order_id = ?
+      `, [o.id]);
+      o.items = items;
+    }
+    res.json(orders);
+  } catch (err) {
+    res.status(500).json({ error: 'Ошибка загрузки заказов' });
+  }
+});
+
 app.get('/api/my-devices', requireAuth, async (req, res) => {
-  const [devices] = await pool.query(
-    'SELECT id, name, type, status FROM devices WHERE user_id = ? ORDER BY id DESC',
-    [req.session.userId]
-  );
-  res.json({ userName: req.session.userName, devices });
+  try {
+    const [devices] = await pool.query(
+      'SELECT id, name, type, status FROM devices WHERE user_id = ? ORDER BY id DESC',
+      [req.session.userId]
+    );
+    res.json({ userName: req.session.userName, devices });
+  } catch (err) {
+    res.status(500).json({ error: 'Ошибка загрузки устройств' });
+  }
 });
 
 app.post('/api/my-devices', requireAuth, async (req, res) => {
   const { name, type } = req.body;
   if (!name) return res.status(400).json({ error: 'Укажите название' });
-  const [result] = await pool.query(
-    'INSERT INTO devices (name, type, status, user_id) VALUES (?, ?, ?, ?)',
-    [name, type || 'device', 'off', req.session.userId]
-  );
-  await logAction(req.session.userId, 'add_device', `name=${name}`, req);
-  res.json({ id: result.insertId, name, type: type || 'device', status: 'off' });
+  try {
+    const [result] = await pool.query(
+      'INSERT INTO devices (name, type, status, user_id) VALUES (?, ?, ?, ?)',
+      [name, type || 'device', 'off', req.session.userId]
+    );
+    await logAction(req.session.userId, 'add_device', `name=${name}`, req);
+    res.json({ id: result.insertId, name, type: type || 'device', status: 'off' });
+  } catch (err) {
+    res.status(500).json({ error: 'Ошибка добавления устройства' });
+  }
 });
 
 app.post('/api/devices/:id/toggle', requireAuth, async (req, res) => {
@@ -439,9 +662,13 @@ app.post('/api/devices/:id/toggle', requireAuth, async (req, res) => {
 app.delete('/api/my-devices/:id', requireAuth, async (req, res) => {
   const id = Number(req.params.id);
   if (!Number.isInteger(id)) return res.status(400).json({ error: 'Invalid id' });
-  await pool.query('DELETE FROM devices WHERE id = ? AND user_id = ?', [id, req.session.userId]);
-  await logAction(req.session.userId, 'delete_device', `device=${id}`, req);
-  res.json({ success: true });
+  try {
+    await pool.query('DELETE FROM devices WHERE id = ? AND user_id = ?', [id, req.session.userId]);
+    await logAction(req.session.userId, 'delete_device', `device=${id}`, req);
+    res.json({ success: true });
+  } catch (err) {
+    res.status(500).json({ error: 'Ошибка удаления устройства' });
+  }
 });
 
 app.listen(port, '0.0.0.0', () => {
