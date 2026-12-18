@@ -8,12 +8,10 @@ const path = require('path');
 const app = express();
 const port = process.env.PORT || 3000;
 
-// Middleware
 app.use(express.urlencoded({ extended: true }));
 app.use(express.json());
 app.use(express.static('public'));
 
-// Сессии
 app.use(session({
   secret: process.env.SESSION_SECRET || 'iot-smart-home-secret-2026',
   resave: false,
@@ -21,7 +19,6 @@ app.use(session({
   cookie: { maxAge: 24 * 60 * 60 * 1000 }
 }));
 
-// Подключение к MySQL
 const pool = mysql.createPool({
   host: process.env.MYSQLHOST || process.env.DB_HOST || '127.0.0.1',
   port: Number(process.env.MYSQLPORT || process.env.DB_PORT || 3306),
@@ -31,7 +28,6 @@ const pool = mysql.createPool({
   allowPublicKeyRetrieval: true,
 });
 
-// Создание таблиц при старте
 async function initDb() {
   try {
     await pool.query(`
@@ -39,9 +35,16 @@ async function initDb() {
         id INT AUTO_INCREMENT PRIMARY KEY,
         name VARCHAR(255) NOT NULL,
         email VARCHAR(255) UNIQUE NOT NULL,
-        password VARCHAR(255) NOT NULL
+        password VARCHAR(255) NOT NULL,
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
       )
     `);
+    // Если таблица users была создана раньше без created_at — добавим колонку
+    const [cols] = await pool.query("SHOW COLUMNS FROM users LIKE 'created_at'");
+    if (cols.length === 0) {
+      await pool.query("ALTER TABLE users ADD COLUMN created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP");
+    }
+
     await pool.query(`
       CREATE TABLE IF NOT EXISTS devices (
         id INT AUTO_INCREMENT PRIMARY KEY,
@@ -59,7 +62,6 @@ async function initDb() {
 }
 initDb();
 
-// Проверка авторизации
 function requireAuth(req, res, next) {
   if (!req.session.userId) {
     return res.redirect('/login.html');
@@ -67,13 +69,21 @@ function requireAuth(req, res, next) {
   next();
 }
 
+// Проверка статуса авторизации для динамической шапки сайта
+app.get('/api/me', (req, res) => {
+  if (req.session.userId) {
+    res.json({ authenticated: true, userId: req.session.userId, userName: req.session.userName });
+  } else {
+    res.json({ authenticated: false });
+  }
+});
+
 // Старые API маршруты для совместимости
 app.get('/devices', async (req, res) => {
   try {
     const [rows] = await pool.query('SELECT * FROM devices');
     res.json(rows);
   } catch (err) {
-    console.error(err);
     res.status(500).json({ error: 'Database error' });
   }
 });
@@ -86,12 +96,11 @@ app.get('/devices/:id', async (req, res) => {
     if (rows.length === 0) return res.status(404).json({ error: 'Not found' });
     res.json(rows[0]);
   } catch (err) {
-    console.error(err);
     res.status(500).json({ error: 'Database error' });
   }
 });
 
-// Регистрация + создание 3 стартовых устройств
+// Регистрация + 3 стартовых устройства
 app.post('/register', async (req, res) => {
   const { name, email, password } = req.body;
   try {
@@ -119,7 +128,7 @@ app.post('/register', async (req, res) => {
   }
 });
 
-// Вход (поддерживает и старые открытые пароли, и новые хэшированные)
+// Вход
 app.post('/login', async (req, res) => {
   const { email, password } = req.body;
   try {
@@ -138,7 +147,6 @@ app.post('/login', async (req, res) => {
       return res.status(401).send(`<h1>Ошибка</h1><p>Неверная почта или пароль.</p><a href="/login.html">Назад</a>`);
     }
 
-    // Если у пользователя ещё нет устройств (например, у старого аккаунта), создадим их
     const [existingDevices] = await pool.query('SELECT id FROM devices WHERE user_id = ?', [user.id]);
     if (existingDevices.length === 0) {
       await pool.query(
@@ -155,22 +163,46 @@ app.post('/login', async (req, res) => {
     req.session.userName = user.name;
     res.redirect('/dashboard');
   } catch (err) {
-    console.error(err);
     res.status(500).send('Ошибка сервера');
   }
 });
 
-// Выход
 app.get('/logout', (req, res) => {
   req.session.destroy(() => res.redirect('/'));
 });
 
-// Личный кабинет
 app.get('/dashboard', requireAuth, (req, res) => {
   res.sendFile(path.join(__dirname, 'public', 'dashboard.html'));
 });
 
-// API личного кабинета: получить устройства пользователя
+// Страница списка пользователей (админ-журнал регистраций)
+app.get('/admin', requireAuth, (req, res) => {
+  res.sendFile(path.join(__dirname, 'public', 'admin.html'));
+});
+
+// API: получить всех зарегистрированных пользователей (без выдачи сырых паролей в открытом виде)
+app.get('/api/users', requireAuth, async (req, res) => {
+  try {
+    const [users] = await pool.query(
+      'SELECT id, name, email, password, created_at FROM users ORDER BY id DESC'
+    );
+    // Маскируем хэш пароля для безопасного отображения в интерфейсе, как на реальных проектах
+    const safeUsers = users.map(u => ({
+      id: u.id,
+      name: u.name,
+      email: u.email,
+      passwordHashPreview: u.password.startsWith('$2')
+        ? `${u.password.slice(0, 12)}... (bcrypt хэш)`
+        : '•••••••• (устаревший формат)',
+      created_at: u.created_at
+    }));
+    res.json(safeUsers);
+  } catch (err) {
+    res.status(500).json({ error: 'Ошибка загрузки пользователей' });
+  }
+});
+
+// API личного кабинета: устройства
 app.get('/api/my-devices', requireAuth, async (req, res) => {
   const [devices] = await pool.query(
     'SELECT id, name, type, status FROM devices WHERE user_id = ? ORDER BY id DESC',
@@ -179,7 +211,6 @@ app.get('/api/my-devices', requireAuth, async (req, res) => {
   res.json({ userName: req.session.userName, devices });
 });
 
-// API: добавить новое устройство
 app.post('/api/my-devices', requireAuth, async (req, res) => {
   const { name, type } = req.body;
   if (!name) return res.status(400).json({ error: 'Укажите название' });
@@ -190,7 +221,6 @@ app.post('/api/my-devices', requireAuth, async (req, res) => {
   res.json({ id: result.insertId, name, type: type || 'device', status: 'off' });
 });
 
-// API: переключить статус устройства
 app.post('/api/devices/:id/toggle', requireAuth, async (req, res) => {
   const id = Number(req.params.id);
   const [rows] = await pool.query('SELECT status FROM devices WHERE id = ? AND user_id = ?', [id, req.session.userId]);
@@ -201,7 +231,6 @@ app.post('/api/devices/:id/toggle', requireAuth, async (req, res) => {
   res.json({ id, status: newStatus });
 });
 
-// Запуск
 app.listen(port, '0.0.0.0', () => {
   console.log(`🚀 Сервер запущен на порту ${port}`);
 });

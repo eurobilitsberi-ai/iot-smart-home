@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="ru">
+
+<head>
+  <meta charset="UTF-8">
+  <title>Журнал пользователей — Мой умный дом</title>
+  <link rel="stylesheet" href="/style.css">
+  <style>
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      background: #fff;
+      margin-top: 20px;
+      border-radius: 10px;
+      overflow: hidden;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.04);
+    }
+
+    th,
+    td {
+      padding: 14px 16px;
+      text-align: left;
+      border-bottom: 1px solid #e2e8f0;
+    }
+
+    th {
+      background: #f8fafc;
+      font-weight: 600;
+      color: #334155;
+    }
+
+    tr:hover {
+      background: #f1f5f9;
+    }
+
+    .badge {
+      background: #e0f2fe;
+      color: #0369a1;
+      padding: 4px 8px;
+      border-radius: 6px;
+      font-size: 0.85rem;
+      font-family: monospace;
+    }
+  </style>
+</head>
+
+<body>
+  <header class="navbar">
+    <div class="nav-container">
+      <a href="/" class="logo">🏠 Умный Дом</a>
+      <nav class="nav-links">
+        <a href="/">Главная</a>
+        <a href="/products.html">Продукция</a>
+        <a href="/pricing.html">Тарифы</a>
+        <a href="/about.html">О нас</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container">
+    <h1>Зарегистрированные пользователи</h1>
+    <p>Журнал аккаунтов из облачной базы данных MySQL (пароли защищены хэшированием по стандарту безопасности).</p>
+
+    <table>
+      <thead>
+        <tr>
+          <th>ID</th>
+          <th>Имя</th>
+          <th>Email</th>
+          <th>Пароль в БД</th>
+          <th>Дата регистрации</th>
+        </tr>
+      </thead>
+      <tbody id="users-table">
+        <tr>
+          <td colspan="5">Загрузка данных...</td>
+        </tr>
+      </tbody>
+    </table>
+  </main>
+
+  <script src="/nav.js"></script>
+  <script>
+    async function loadUsers() {
+      const res = await fetch('/api/users');
+      if (!res.ok) return window.location.href = '/login.html';
+      const users = await res.json();
+
+      const tbody = document.getElementById('users-table');
+      tbody.innerHTML = '';
+
+      users.forEach(u => {
+        const dateStr = u.created_at
+          ? new Date(u.created_at).toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' })
+          : '—';
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td>#${u.id}</td>
+          <td><strong>${u.name}</strong></td>
+          <td>${u.email}</td>
+          <td><span class="badge">${u.passwordHashPreview}</span></td>
+          <td>${dateStr}</td>
+        `;
+        tbody.appendChild(tr);
+      });
+    }
+    loadUsers();
+  </script>
+</body>
+
+</html>
