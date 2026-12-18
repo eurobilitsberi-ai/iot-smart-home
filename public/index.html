@@ -4,8 +4,100 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Умный Дом Cloud — Облачная автоматизация вашего жилья</title>
+  <title>Умный Дом — платформа для управления домом</title>
   <link rel="stylesheet" href="/style.css">
+  <style>
+    .cart-section {
+      margin-top: 72px;
+      padding-top: 40px;
+      border-top: 2px dashed var(--border);
+    }
+
+    .cart-item {
+      background: #fff;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 18px 22px;
+      margin-bottom: 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 14px;
+    }
+
+    .cart-item-info strong {
+      display: block;
+      margin-bottom: 4px;
+    }
+
+    .cart-item-info .cart-sub {
+      font-size: 0.85rem;
+      color: var(--muted);
+    }
+
+    .cart-controls {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .qty-btn {
+      background: #e2e8f0;
+      border: none;
+      width: 32px;
+      height: 32px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-weight: 700;
+      font-size: 1rem;
+    }
+
+    .qty-btn:hover {
+      background: #cbd5e1;
+    }
+
+    .qty-val {
+      min-width: 28px;
+      text-align: center;
+      font-weight: 700;
+    }
+
+    .remove-btn {
+      background: #ef4444;
+      color: #fff;
+      border: none;
+      width: 32px;
+      height: 32px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-weight: 700;
+    }
+
+    .remove-btn:hover {
+      background: #dc2626;
+    }
+
+    .cart-summary {
+      margin-top: 20px;
+      text-align: right;
+    }
+
+    .cart-total {
+      font-size: 1.4rem;
+      font-weight: 800;
+      margin-bottom: 14px;
+    }
+
+    .cart-empty {
+      background: #fff;
+      border: 1px dashed var(--border);
+      border-radius: var(--radius);
+      padding: 32px;
+      text-align: center;
+      color: var(--muted);
+    }
+  </style>
 </head>
 
 <body>
@@ -23,185 +115,186 @@
     </div>
   </header>
 
-  <!-- Первый экран -->
-  <section class="hero-wrapper">
-    <div class="hero-grid">
-      <div>
-        <span class="section-badge" style="background: rgba(56,189,248,0.15); color: #38bdf8;">IoT Платформа 2.0</span>
-        <h1 class="hero-title">Ваш дом под <span>полным контролем</span> из любой точки мира</h1>
-        <p class="hero-subtitle">Управляйте освещением, климатом и системами безопасности в одном облачном кабинете.
-          Мгновенный отклик, защита данных и подключение за 2 минуты.</p>
-        <div class="hero-actions">
-          <a href="/register.html" class="btn btn-lg">Создать аккаунт бесплатно</a>
-          <a href="/products.html" class="btn btn-outline btn-lg"
-            style="color: #fff !important; border-color: #334155;">Каталог устройств</a>
-        </div>
-      </div>
-
-      <!-- Живой интерактивный виджет-демо -->
-      <div class="demo-panel">
-        <div class="demo-header">
-          <div>
-            <strong style="font-size: 1.05rem;">Гостиная • Панель управления</strong>
-            <div style="font-size: 0.82rem; color: #94a3b8;">Попробуйте нажать на переключатели</div>
-          </div>
-          <div class="demo-status"><span class="dot"></span> Online</div>
-        </div>
-
-        <div class="demo-item">
-          <div>
-            <strong>💡 Основной свет</strong>
-            <div style="font-size: 0.82rem; color: #94a3b8;" id="demo-light-st">Включено • 85% яркости</div>
-          </div>
-          <button class="demo-toggle active"
-            onclick="toggleDemo(this, 'demo-light-st', 'Включено • 85% яркости', 'Выключено')">Вкл</button>
-        </div>
-
-        <div class="demo-item">
-          <div>
-            <strong>❄️ Климат-контроль</strong>
-            <div style="font-size: 0.82rem; color: #94a3b8;" id="demo-clim-st">Охлаждение • 22°C</div>
-          </div>
-          <button class="demo-toggle active"
-            onclick="toggleDemo(this, 'demo-clim-st', 'Охлаждение • 22°C', 'Режим ожидания')">Вкл</button>
-        </div>
-
-        <div class="demo-item" style="margin-bottom: 0;">
-          <div>
-            <strong>🛡️ Охрана периметра</strong>
-            <div style="font-size: 0.82rem; color: #94a3b8;" id="demo-sec-st">Снято с охраны</div>
-          </div>
-          <button class="demo-toggle"
-            onclick="toggleDemo(this, 'demo-sec-st', 'Активна • Датчики в норме', 'Снято с охраны')">Выкл</button>
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <!-- Показатели -->
-  <section class="stats-bar">
-    <div class="stats-grid">
-      <div>
-        <div class="stat-num">&lt; 50 мс</div>
-        <div class="stat-label">Скорость срабатывания команд</div>
-      </div>
-      <div>
-        <div class="stat-num">99.9%</div>
-        <div class="stat-label">Доступность облачного сервера</div>
-      </div>
-      <div>
-        <div class="stat-num">24 / 7</div>
-        <div class="stat-label">Мониторинг датчиков безопасности</div>
-      </div>
-      <div>
-        <div class="stat-num">0 ₽</div>
-        <div class="stat-label">Старт для первых 5 устройств</div>
-      </div>
-    </div>
-  </section>
-
-  <!-- Преимущества -->
-  <section class="container">
+  <main class="container">
     <div class="section-header">
-      <span class="section-badge">Возможности</span>
-      <h2>Всё, что нужно для комфорта и безопасности</h2>
-      <p>Мы объединили управление всей домашней электроникой в едином понятном веб-интерфейсе без сложных настроек.</p>
+      <span class="section-badge">Платформа</span>
+      <h2>Умный дом, который понимает вас</h2>
+      <p>Управляйте светом, климатом и безопасностью из одного окна. Подключение за 5 минут.</p>
     </div>
 
     <div class="grid-3">
       <div class="card">
         <div class="icon-box">⚡</div>
-        <h3>Мгновенная синхронизация</h3>
-        <p>Состояние каждого выключателя, розетки и датчика моментально сохраняется в облачной базе данных MySQL.</p>
+        <h3>Быстрый старт</h3>
+        <p>3 демо-устройства сразу после регистрации. Никаких хабов и сложных настроек.</p>
       </div>
       <div class="card">
-        <div class="icon-box">🔐</div>
-        <h3>Надёжная защита аккаунта</h3>
-        <p>Пароли шифруются криптографическим алгоритмом bcrypt, а доступ к вашим устройствам изолирован сессиями.</p>
+        <div class="icon-box">🔒</div>
+        <h3>Безопасность</h3>
+        <p>Шифрование паролей, изолированные сессии, журнал событий.</p>
       </div>
       <div class="card">
-        <div class="icon-box">🎛️</div>
-        <h3>Гибкое масштабирование</h3>
-        <p>Добавляйте новые лампы, кондиционеры и датчики в один клик прямо из личного кабинета в любое время.</p>
+        <div class="icon-box">📱</div>
+        <h3>Всё в одном месте</h3>
+        <p>Один личный кабинет для всех устройств: лампы, розетки, датчики, кондиционер.</p>
       </div>
     </div>
-  </section>
 
-  <!-- Сценарии использования -->
-  <section class="container" style="padding-top: 0;">
-    <div class="section-header">
-      <span class="section-badge">Сценарии</span>
-      <h2>Как это работает в реальной жизни</h2>
-    </div>
-
-    <div class="grid-3">
-      <div class="card">
-        <h3>🌅 Утро без суеты</h3>
-        <p>Включите мягкий свет на кухне и запустите кофеварку через умную розетку, не вставая с кровати.</p>
+    <!-- ================= КОРЗИНА ================= -->
+    <section id="cart" class="cart-section">
+      <div class="section-header" style="margin-bottom: 28px;">
+        <span class="section-badge">Оформление</span>
+        <h2>Ваша корзина</h2>
+        <p>Проверьте состав заказа перед оформлением.</p>
       </div>
-      <div class="card">
-        <h3>🚗 Режим «Я ушёл»</h3>
-        <p>Забыли выключить утюг или свет в коридоре? Проверьте статусы всех приборов со смартфона и отключите их в один
-          клик.</p>
-      </div>
-      <div class="card">
-        <h3>❄️ Комфорт к приезду</h3>
-        <p>Запустите кондиционер или обогреватель за 20 минут до возвращения домой, чтобы в комнатах была идеальная
-          температура.</p>
-      </div>
-    </div>
-  </section>
 
-  <!-- Призыв к действию (CTA) -->
-  <section class="container" style="padding-top: 0;">
-    <div
-      style="background: linear-gradient(135deg, #0284c7, #4f46e5); color: white; padding: 52px 36px; border-radius: 20px; text-align: center;">
-      <h2 style="font-size: 2rem; font-weight: 800; margin-bottom: 12px;">Готовы протестировать умный дом?</h2>
-      <p style="max-width: 560px; margin: 0 auto 28px; color: #e0f2fe;">После регистрации вам автоматически станут
-        доступны 3 виртуальных устройства в личном кабинете для мгновенной проверки.</p>
-      <a href="/register.html" class="btn btn-lg"
-        style="background: #ffffff; color: #0f172a !important;">Зарегистрироваться бесплатно</a>
-    </div>
-  </section>
+      <div id="cart-content">Загрузка...</div>
 
-  <!-- Подвал -->
+      <div id="cart-summary" class="cart-summary" style="display:none;">
+        <div class="cart-total">
+          Итого: <span id="cart-total">0</span> ₽
+        </div>
+        <button class="btn" id="checkout-btn" style="padding:14px 28px;">Оформить заказ</button>
+      </div>
+
+      <p id="cart-msg" style="margin-top:16px; text-align:center;"></p>
+    </section>
+    <!-- ================= /КОРЗИНА ================= -->
+  </main>
+
   <footer class="site-footer">
-    <div class="footer-grid">
-      <div class="footer-col">
-        <a href="/" class="logo" style="color: #fff; margin-bottom: 14px;">🏠 <span>Умный Дом</span></a>
-        <p style="font-size: 0.9rem; max-width: 300px;">Облачная IoT-платформа для удалённого управления освещением,
-          климатом и безопасностью.</p>
-      </div>
-      <div class="footer-col">
-        <h4>Платформа</h4>
-        <a href="/products.html">Продукция</a>
-        <a href="/pricing.html">Тарифы</a>
-        <a href="/dashboard">Личный кабинет</a>
-      </div>
-      <div class="footer-col">
-        <h4>Компания</h4>
-        <a href="/about.html">О проекте</a>
-        <a href="/about.html#contacts">Контакты</a>
-      </div>
-      <div class="footer-col">
-        <h4>Аккаунт</h4>
-        <a href="/login.html">Войти в систему</a>
-        <a href="/register.html">Регистрация</a>
-      </div>
-    </div>
-    <div class="footer-bottom">
+    <div class="footer-bottom" style="margin-top: 0;">
       <span>© 2026 Платформа «Умный Дом». Все права защищены.</span>
-      <span>Node.js • Express • MySQL Cloud</span>
+      <span><a href="/" style="color: #94a3b8;">На главную</a></span>
     </div>
   </footer>
 
   <script src="/nav.js"></script>
   <script>
-    function toggleDemo(btn, textId, onText, offText) {
-      const isActive = btn.classList.toggle('active');
-      btn.textContent = isActive ? 'Вкл' : 'Выкл';
-      document.getElementById(textId).textContent = isActive ? onText : offText;
+    // ===== Рендер корзины =====
+    function renderCart() {
+      const cart = getCart();
+      const content = document.getElementById('cart-content');
+      const summary = document.getElementById('cart-summary');
+
+      if (cart.length === 0) {
+        content.innerHTML = `
+          <div class="cart-empty">
+            <p>Корзина пуста.</p>
+            <p style="margin-top: 12px;">
+              <a href="/products.html" class="btn btn-outline">К продукции</a>
+              <a href="/pricing.html" class="btn" style="margin-left: 8px;">К тарифам</a>
+            </p>
+          </div>
+        `;
+        summary.style.display = 'none';
+        return;
+      }
+
+      let total = 0;
+      content.innerHTML = cart.map((item, i) => {
+        total += item.price * item.qty;
+        return `
+          <div class="cart-item">
+            <div class="cart-item-info">
+              <strong>${item.kind === 'plan' ? '📦 Тариф:' : '🛍 Товар:'} ${item.name}</strong>
+              <div class="cart-sub">${item.price} ₽ × ${item.qty}</div>
+            </div>
+            <div class="cart-controls">
+              <button class="qty-btn" onclick="changeQty(${i}, -1)">−</button>
+              <span class="qty-val">${item.qty}</span>
+              <button class="qty-btn" onclick="changeQty(${i}, 1)">+</button>
+              <button class="remove-btn" onclick="removeCartItem(${i})">✕</button>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      document.getElementById('cart-total').textContent = total.toLocaleString('ru-RU');
+      summary.style.display = 'block';
     }
+
+    function changeQty(i, delta) {
+      const cart = getCart();
+      cart[i].qty += delta;
+      if (cart[i].qty <= 0) cart.splice(i, 1);
+      saveCart(cart);
+      renderCart();
+    }
+
+    function removeCartItem(i) {
+      const cart = getCart();
+      cart.splice(i, 1);
+      saveCart(cart);
+      renderCart();
+    }
+
+    // ===== Оформление =====
+    document.getElementById('checkout-btn').addEventListener('click', async () => {
+      const msg = document.getElementById('cart-msg');
+      const cart = getCart();
+      const plans = cart.filter(c => c.kind === 'plan');
+      const products = cart.filter(c => c.kind === 'product');
+
+      // Проверка авторизации
+      const meRes = await fetch('/api/me');
+      const me = await meRes.json();
+      if (!me.authenticated) {
+        msg.style.color = '#ef4444';
+        msg.textContent = 'Для оформления заказа нужно войти в аккаунт. Перенаправляем...';
+        setTimeout(() => window.location.href = '/login.html', 1500);
+        return;
+      }
+
+      // В корзине может быть только один тариф
+      if (plans.length > 1) {
+        msg.style.color = '#ef4444';
+        msg.textContent = 'В корзине может быть только один тариф. Удалите лишние.';
+        return;
+      }
+
+      // 1) Тариф (если есть)
+      for (const p of plans) {
+        const res = await fetch(`/api/subscribe/${p.id}`, { method: 'POST' });
+        const data = await res.json();
+        if (!res.ok) {
+          msg.style.color = '#ef4444';
+          msg.textContent = data.error || 'Ошибка оформления тарифа';
+          return;
+        }
+      }
+
+      // 2) Товары (если есть)
+      if (products.length > 0) {
+        const res = await fetch('/api/orders', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            items: products.map(p => ({ product_id: p.id, quantity: p.qty }))
+          })
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          msg.style.color = '#ef4444';
+          msg.textContent = data.error || 'Ошибка оформления заказа';
+          return;
+        }
+      }
+
+      saveCart([]);
+      renderCart();
+      msg.style.color = '#10b981';
+      msg.textContent = 'Заказ оформлен! Перенаправляем в личный кабинет...';
+      setTimeout(() => window.location.href = '/dashboard', 1500);
+    });
+
+    // Рендерим после загрузки nav.js (чтобы getCart уже была определена)
+    document.addEventListener('DOMContentLoaded', () => {
+      // Небольшая задержка, чтобы nav.js успел подключиться
+      setTimeout(renderCart, 50);
+      // Обновляем корзину при возврате на вкладку
+      window.addEventListener('focus', renderCart);
+    });
   </script>
 </body>
 
