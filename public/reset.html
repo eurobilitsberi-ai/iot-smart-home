@@ -3,29 +3,56 @@
 
 <head>
   <meta charset="UTF-8">
-  <title>Новый пароль</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Новый пароль — Умный Дом</title>
+  <link rel="stylesheet" href="/style.css">
 </head>
 
 <body>
-  <h1>Новый пароль</h1>
-  <form id="resetForm">
-    <input type="password" name="newPassword" placeholder="Новый пароль" required>
-    <button type="submit">Сохранить</button>
-  </form>
-  <pre id="result"></pre>
+  <header class="navbar">
+    <div class="nav-container">
+      <a href="/" class="logo">🏠 <span>Умный Дом</span></a>
+    </div>
+  </header>
+
+  <div class="auth-box">
+    <h1>Новый пароль</h1>
+    <p class="sub">Придумайте надёжный пароль (не менее 6 символов).</p>
+    <form id="resetForm">
+      <div class="form-group">
+        <label>Новый пароль</label>
+        <input type="password" id="newPassword" minlength="6" placeholder="••••••••" required>
+      </div>
+      <button type="submit" class="btn" style="width: 100%;">Сохранить новый пароль</button>
+    </form>
+    <p id="msg" style="margin-top: 16px; font-size: 0.92rem; text-align: center;"></p>
+  </div>
+
   <script>
-    const token = location.pathname.split('/').pop();
+    const token = new URLSearchParams(window.location.search).get('token');
+    if (!token) {
+      document.getElementById('msg').style.color = '#ef4444';
+      document.getElementById('msg').textContent = 'Ошибка: отсутствует токен восстановления в ссылке.';
+    }
+
     document.getElementById('resetForm').addEventListener('submit', async (e) => {
       e.preventDefault();
-      const newPassword = e.target.newPassword.value;
-      const res = await fetch(`/reset-password/${token}`, {
+      const msg = document.getElementById('msg');
+      const res = await fetch('/api/reset-password', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ newPassword })
+        body: JSON.stringify({ token, newPassword: document.getElementById('newPassword').value })
       });
       const data = await res.json();
-      document.getElementById('result').textContent = JSON.stringify(data, null, 2);
-      if (data.ok) setTimeout(() => location.href = '/login.html', 1500);
+
+      if (res.ok) {
+        msg.style.color = '#10b981';
+        msg.textContent = 'Пароль успешно изменён! Перенаправляем на страницу входа...';
+        setTimeout(() => window.location.href = '/login.html', 2000);
+      } else {
+        msg.style.color = '#ef4444';
+        msg.textContent = data.error;
+      }
     });
   </script>
 </body>

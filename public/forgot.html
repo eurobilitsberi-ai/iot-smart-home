@@ -3,27 +3,56 @@
 
 <head>
   <meta charset="UTF-8">
-  <title>Сброс пароля</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Восстановление пароля — Умный Дом</title>
+  <link rel="stylesheet" href="/style.css">
 </head>
 
 <body>
-  <h1>Забыли пароль?</h1>
-  <form id="forgotForm">
-    <input type="email" name="email" placeholder="Email" required>
-    <button type="submit">Сбросить</button>
-  </form>
-  <pre id="result"></pre>
+  <header class="navbar">
+    <div class="nav-container">
+      <a href="/" class="logo">🏠 <span>Умный Дом</span></a>
+      <nav class="nav-links">
+        <a href="/">Главная</a>
+        <a href="/login.html">Вход</a>
+      </nav>
+    </div>
+  </header>
+
+  <div class="auth-box">
+    <h1>Забыли пароль?</h1>
+    <p class="sub">Укажите почту, привязанную к аккаунту, и мы отправим ссылку для сброса пароля.</p>
+    <form id="forgotForm">
+      <div class="form-group">
+        <label>Ваш Email</label>
+        <input type="email" id="email" placeholder="name@example.com" required>
+      </div>
+      <button type="submit" class="btn" style="width: 100%;">Отправить ссылку на почту</button>
+    </form>
+    <p id="msg" style="margin-top: 16px; font-size: 0.92rem; text-align: center;"></p>
+    <p style="margin-top: 16px; text-align: center; font-size: 0.9rem;"><a href="/login.html">← Вернуться ко входу</a>
+    </p>
+  </div>
+
   <script>
     document.getElementById('forgotForm').addEventListener('submit', async (e) => {
       e.preventDefault();
-      const email = e.target.email.value;
-      const res = await fetch('/forgot-password', {
+      const btn = e.target.querySelector('button');
+      const msg = document.getElementById('msg');
+      btn.disabled = true;
+      btn.textContent = 'Отправка...';
+
+      const res = await fetch('/api/forgot-password', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email })
+        body: JSON.stringify({ email: document.getElementById('email').value })
       });
       const data = await res.json();
-      document.getElementById('result').textContent = JSON.stringify(data, null, 2);
+
+      msg.style.color = res.ok ? '#10b981' : '#ef4444';
+      msg.textContent = data.message || data.error;
+      btn.disabled = false;
+      btn.textContent = 'Отправить ссылку на почту';
     });
   </script>
 </body>
